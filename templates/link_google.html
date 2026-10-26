@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <!-- Page information and shared stylesheet / 页面信息与共用样式表 -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CiteGuard — Link Google Account</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/register.css') }}">
+</head>
+<body>
+    <main class="card">
+        <!-- Explain why the local password is needed / 说明为何需要本地密码 -->
+        <div class="brand">CiteGuard</div>
+        <h1>Link Google Account</h1>
+        <p class="intro">If you already use a CiteGuard password for this email address, enter it once to connect your Google sign in.</p>
+        <!-- Account-linking feedback / 账号关联反馈 -->
+        {% if message %}<p class="notice error" role="alert">{{ message }}</p>{% endif %}
+        <!-- Confirm the existing password before linking / 关联前确认现有密码 -->
+        {% if csrf_token %}
+        <form method="post" action="{{ url_for('google_link') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="password">CiteGuard password</label>
+            <div class="field">
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            <button class="submit" type="submit">Connect account</button>
+        </form>
+        {% endif %}
+        <!-- Return to Sign In / 返回登录页面 -->
+        <p class="foot"><a href="{{ url_for('login') }}">Back to Sign In</a></p>
+    </main>
+</body>
+</html>

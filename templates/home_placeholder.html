@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <!-- Page information / 页面信息 -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CiteGuard — Home Placeholder</title>
+</head>
+
+<body>
+    <main>
+        <!-- Mark this page as a placeholder / 明确标示这是占位页面 -->
+        <h1>CiteGuard Home page</h1>
+        <p>This is a placeholder. The Home page features are not implemented yet.</p>
+
+        <!-- Logout must use POST / 登出必须使用 POST -->
+        <form method="post" action="{{ url_for('logout') }}">
+            <button type="submit">Logout</button>
+        </form>
+    </main>
+</body>
+</html>

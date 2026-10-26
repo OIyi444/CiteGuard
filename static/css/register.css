@@ -1,0 +1,361 @@
+/* 1. Base styles / 基础样式 */
+:root {
+    font-family: Roboto, "Segoe UI", Arial, sans-serif;
+    color: #071447;
+    background: #eff7ff;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+/* 2. Page layout and background / 页面布局与背景 */
+body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 32px 16px;
+    display: grid;
+    place-items: center;
+    background:
+        radial-gradient(ellipse at 1% 102%, #dceeff 0 22%, transparent 22.2%),
+        radial-gradient(ellipse at 101% 45%, #dceeff 0 19%, transparent 19.2%),
+        #eff7ff;
+}
+
+.card {
+    width: min(100%, 390px);
+    padding: 27px 29px;
+    border-radius: 11px;
+    background: #fff;
+}
+
+/* 3. Brand and headings / 品牌与标题 */
+.brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.brand svg {
+    width: 26px;
+    height: 29px;
+    color: #0867f8;
+}
+
+h1 {
+    margin: 20px 0 2px;
+    text-align: center;
+    font-size: 24px;
+}
+
+.intro {
+    margin: 0 0 22px;
+    text-align: center;
+    color: #6e83a5;
+    font-size: 12px;
+}
+
+/* 4. Form fields and icons / 表单输入框与图标 */
+label {
+    display: block;
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.field {
+    position: relative;
+    margin-bottom: 14px;
+}
+
+.field > svg {
+    position: absolute;
+    top: 11px;
+    left: 12px;
+    width: 19px;
+    height: 19px;
+    color: #6f88ad;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+/* Forgot Password email icon / 忘记密码邮箱图标 */
+.forgot-email-field > img {
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    width: 22px;
+    height: 22px;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+input {
+    display: block;
+    width: 100%;
+    height: 41px;
+    padding: 0 40px;
+    border: 1px solid #c9daf1;
+    border-radius: 6px;
+    background: #fff;
+    color: #071447;
+    font: 13px Roboto, "Segoe UI", Arial, sans-serif;
+}
+
+input::placeholder {
+    color: #8ca0bd;
+}
+
+input:focus-visible,
+button:focus-visible {
+    outline: 3px solid #9ac7ff;
+    outline-offset: 2px;
+}
+
+/* 5. Password visibility controls / 密码显示切换控件 */
+.password-field input {
+    padding-right: 54px;
+}
+
+.reset-password-card .password-field input {
+    padding-left: 12px;
+}
+
+.toggle {
+    position: absolute;
+    right: 6px;
+    top: 4px;
+    width: 34px;
+    height: 33px;
+    border: 0;
+    background: transparent;
+    color: #5875a2;
+    cursor: pointer;
+}
+
+.toggle svg {
+    width: 19px;
+    height: 19px;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.toggle img {
+    width: 19px;
+    height: 19px;
+    margin: auto;
+    object-fit: contain;
+}
+
+.toggle .eye-closed,
+.toggle[aria-pressed="true"] .eye-open {
+    display: none;
+}
+
+.toggle[aria-pressed="true"] .eye-closed {
+    display: block;
+}
+
+/* Login options row / 登录选项同一行 */
+.login-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin: 2px 0 15px;
+}
+
+.login-options .remember-option {
+    margin: 0;
+}
+
+.login-options a {
+    color: #0867f8;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.login-options a:hover {
+    text-decoration: underline;
+}
+
+.login-options a:focus-visible {
+    outline: 3px solid #9ac7ff;
+    outline-offset: 2px;
+}
+
+/* Stay signed in option / 保持登录选项 */
+.remember-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 2px 0 15px;
+    color: #5875a2;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.remember-option input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    accent-color: #1268f5;
+}
+
+/* 6. Submit button / 提交按钮 */
+.submit {
+    width: 100%;
+    height: 41px;
+    margin-top: 5px;
+    border: 0;
+    border-radius: 7px;
+    background: #1268f5;
+    color: #fff;
+    font: 700 13px Roboto, "Segoe UI", Arial, sans-serif;
+    cursor: pointer;
+}
+
+.submit:hover {
+    background: #0758dc;
+}
+
+/* Google sign-in option / Google 登录选项 */
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0 14px;
+    color: #64758e;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid #d5e0ee;
+}
+
+.google-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 41px;
+    border: 1px solid #b8c9de;
+    border-radius: 7px;
+    background: #fff;
+    color: #1f1f1f;
+    font: 700 13px Roboto, "Segoe UI", Arial, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.google-button:hover {
+    background: #f6f9ff;
+    border-color: #8daace;
+}
+
+.google-button:focus-visible {
+    outline: 3px solid #9ac7ff;
+    outline-offset: 2px;
+}
+
+.google-button img {
+    display: block;
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+
+/* 7. Feedback messages / 反馈信息 */
+.notice {
+    padding: 11px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.error {
+    background: #fff1f1;
+    color: #8d2222;
+}
+
+.signup-success {
+    margin: 10px 0 0;
+    text-align: center;
+    color: #176529;
+    font-size: 12px;
+}
+
+.foot {
+    margin: 18px 0 0;
+    text-align: center;
+    color: #6e83a5;
+    font-size: 12px;
+}
+
+.foot a {
+    color: #0867f8;
+    font-weight: 700;
+}
+
+/* Password reset request status / 密码重设请求状态 */
+.reset-status-icon {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    margin: 18px auto 0;
+    border-radius: 17px;
+    background: #e7f1ff;
+    color: #1673ff;
+}
+
+.reset-status-card h1 {
+    margin: 10px 0 14px;
+}
+
+.reset-status-copy {
+    margin: 0 0 13px;
+    color: #6e83a5;
+    font-size: 12px;
+    line-height: 1.45;
+    text-align: center;
+}
+
+.reset-status-email {
+    overflow-wrap: anywhere;
+}
+
+.reset-status-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 20px;
+    text-decoration: none;
+}
+
+.reset-status-card .foot {
+    margin-top: 26px;
+}
+
+/* 8. Small-screen layout / 小屏幕布局 */
+@media (max-width: 420px) {
+    .card {
+        padding: 25px 20px;
+    }
+}

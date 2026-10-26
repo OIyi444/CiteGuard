@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <!-- Page information and shared stylesheet / 页面信息与共用样式表 -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CiteGuard — Sign In</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/register.css') }}">
+</head>
+
+<body>
+    <main class="card">
+        <!-- CiteGuard brand / CiteGuard 品牌标志 -->
+        <div class="brand" aria-label="CiteGuard">
+            <svg viewBox="0 0 24 28" fill="none" aria-hidden="true">
+                <path
+                    d="M5 2h10l5 5v18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z M15 2v6h5 M7 13h9 M7 17h9 M7 21h6"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                />
+            </svg>
+            <span>CiteGuard</span>
+        </div>
+
+        <h1>Sign In</h1>
+        <p class="intro">Welcome back! Sign in to continue using CiteGuard.</p>
+
+        <!-- Show a safe login error without identifying which detail was wrong.
+             显示统一登录错误，不指出具体是哪项资料错误。 -->
+        {% if message %}
+            <p class="notice error" role="alert">{{ message }}</p>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('login') }}">
+            <!-- Username or email / 用户名或邮箱 -->
+            <label for="identifier">Username or Email</label>
+            <div class="field">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="7" r="3" />
+                    <path d="M5 20v-2a7 7 0 0 1 14 0v2" />
+                </svg>
+                <input
+                    id="identifier"
+                    name="identifier"
+                    type="text"
+                    autocomplete="username"
+                    placeholder="Enter your username or email"
+                    value="{{ identifier if identifier else '' }}"
+                    required
+                >
+            </div>
+
+            <!-- Password and visibility button / 密码及显示密码按钮 -->
+            <label for="password">Password</label>
+            <div class="field password-field">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="5" y="10" width="14" height="11" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    placeholder="Enter your password"
+                    required
+                >
+                <button
+                    class="toggle"
+                    type="button"
+                    data-target="password"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                >
+                    <svg class="eye-open" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" />
+                        <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <img class="eye-closed" src="{{ url_for('static', filename='images/eye-closed.png') }}" alt="" width="19" height="19">
+                </button>
+            </div>
+
+            <div class="login-options">
+                <label class="remember-option" for="stay_signed_in">
+                    <input id="stay_signed_in" name="stay_signed_in" type="checkbox" value="on" {% if remember %}checked{% endif %}>
+                    <span>Stay Signed In</span>
+                </label>
+                <a href="{{ url_for('forgot_password') }}">Forgot Password?</a>
+            </div>
+
+            <button class="submit" type="submit">Sign In</button>
+        </form>
+
+        <div class="auth-divider"><span>OR</span></div>
+        <a class="google-button" href="{{ url_for('google_login') }}">
+            <img
+                src="https://developers.google.com/static/identity/images/g-logo.png"
+                alt=""
+                width="18"
+                height="18"
+            >
+            <span>Continue with Google</span>
+        </a>
+
+        <!-- Show a one-time sign-up or password reset notice below the form.
+             在表单下方显示一次注册或密码重设成功提示。 -->
+        {% with notices = get_flashed_messages(with_categories=true, category_filter=['signup_success', 'reset_success']) %}
+            {% if notices %}
+                {% set category, notice = notices[0] %}
+                <p class="signup-success{% if category == 'reset_success' %} reset-success{% endif %}" role="status">{{ notice }}</p>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Link to the existing registration page / 前往现有注册页面 -->
+        <p class="foot">
+            Don't have an account?
+            <a href="{{ url_for('register') }}">Sign up</a>
+        </p>
+    </main>
+
+    <!-- Reuse the password visibility script / 复用显示密码的脚本 -->
+    <script src="{{ url_for('static', filename='js/register.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/login.js') }}" defer></script>
+</body>
+</html>

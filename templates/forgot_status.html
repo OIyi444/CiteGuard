@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <!-- Page information and shared stylesheet / 页面信息与共用样式表 -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CiteGuard — {{ 'Reset Request Received Again' if resent else 'Check Your Inbox' }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/register.css') }}">
+</head>
+<body>
+    <main class="card reset-status-card">
+        <!-- Brand and email icon / 品牌与邮件图标 -->
+        <div class="brand" aria-label="CiteGuard">
+            <svg viewBox="0 0 24 28" fill="none" aria-hidden="true">
+                <path d="M5 2h10l5 5v18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z M15 2v6h5 M7 13h9 M7 17h9 M7 21h6"
+                      stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>CiteGuard</span>
+        </div>
+        <div class="reset-status-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" width="30" height="30">
+                <rect x="2.5" y="5" width="19" height="14" rx="2" stroke="currentColor" stroke-width="1.8" />
+                <path d="m3.5 6 8.5 6.5L20.5 6" stroke="currentColor" stroke-width="1.8"
+                      stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+        </div>
+        <!-- Request status and submitted email / 申请状态及提交的邮箱 -->
+        <h1>{{ 'Reset request received again' if resent else 'Check your inbox' }}</h1>
+        <p class="reset-status-copy">Reset request for <strong class="reset-status-email">{{ email }}</strong></p>
+        <p class="reset-status-copy" role="status">{{ confirmation }}</p>
+        <p class="reset-status-copy">This page does not confirm whether an email was sent.</p>
+        <!-- Show the appropriate resend or first-request action / 显示再次发送或首次申请的操作 -->
+        {% if resent %}
+            <p class="reset-status-copy">For security, repeated requests may not send another link within 10 minutes.</p>
+            <a class="submit reset-status-action" href="{{ url_for('forgot_password') }}">Use another email</a>
+        {% else %}
+            <p class="reset-status-copy">If a link is sent, it expires after 30 minutes. Check your inbox or spam folder.</p>
+            <form method="post" action="{{ url_for('forgot_resend') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="submit reset-status-action" type="submit">Request another link</button>
+            </form>
+        {% endif %}
+        <!-- Return to Sign In / 返回登录页面 -->
+        <p class="foot"><a href="{{ url_for('login') }}">Back to Sign In</a></p>
+    </main>
+</body>
+</html>
