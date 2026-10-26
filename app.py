@@ -6,6 +6,7 @@ import smtplib
 import ssl
 import threading
 from email.message import EmailMessage
+import token
 from urllib.parse import urlsplit
 import re
 import hmac
@@ -511,7 +512,10 @@ def google_link():
 
 
 # Password reset settings and request limits. / 密码重设设置与请求次数限制。
-RESET_CONFIRMATION = "If an eligible account uses that email, a reset link will be sent."
+RESET_CONFIRMATION = (
+    "Your reset email has been submitted for delivery. "
+    "Please check your inbox and spam folder."
+)
 _reset_request_times = {}
 _reset_request_lock = threading.Lock()
 
@@ -559,12 +563,60 @@ def send_reset_email(recipient, reset_url):
         with smtplib.SMTP_SSL(host, port, timeout=10,
                               context=ssl.create_default_context()) as smtp:
             smtp.login(username, password)
-            smtp.send_message(message)
+            refused = smtp.send_message(message)
+
+            if refused:
+                raise smtplib.SMTPRecipientsRefused(refused)
+            
     else:
         with smtplib.SMTP(host, port, timeout=10) as smtp:
             smtp.starttls(context=ssl.create_default_context())
             smtp.login(username, password)
-            smtp.send_message(message)
+            refused = smtp.send_message(message)
+
+            if refused:
+                raise smtplib.SMTPRecipientsRefused(refused)
+
+
+def invalidate_unsent_reset_token(token):
+    """Invalidate a reset token when sending its email fails."""
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+
+        cursor.execute(
+            "UPDATE PasswordResetToken "
+            "SET used_at = UTC_TIMESTAMP() "
+            "WHERE token_hash = %s AND used_at IS NULL",
+            (token_hash,),
+        )
+
+        connection.commit()
+
+    except (Error, ValueError) as error:
+        if connection:
+            try:
+                connection.rollback()
+            except Error:
+                pass
+
+        app.logger.error(
+            "Failed to invalidate unsent reset token: %s",
+            type(error).__name__,
+        )
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
 
 
 # Limit repeated reset requests from one IP. / 限制同一 IP 重复申请重设链接。
@@ -661,11 +713,23 @@ def forgot_password():
             connection.rollback()
             session.pop("reset_request_email", None)
             session["forgot_csrf"] = secrets.token_urlsafe(32)
+
+            if not student:
+                error_message = "No account found with this email address."
+            else:
+                error_message = (
+                    "This account uses Google Sign-In. "
+                    "Please sign in with Google."
+                )
+
             return render_template(
-                "forgot_password.html", csrf_token=session["forgot_csrf"],
+                "forgot_password.html",
+                csrf_token=session["forgot_csrf"],
                 email=email,
-                message="This email is not registered for local password reset. Please try another email.",
+                message=error_message,
             ), 400
+
+        
         # Do not create another link during the cooldown. / 冷却期内不重复建立链接。
         cursor.execute(
             "SELECT COUNT(*) FROM PasswordResetToken WHERE student_id = %s "
@@ -682,6 +746,7 @@ def forgot_password():
                 (student[0], token_hash)
             )
             connection.commit()
+
         if token is None:
             connection.rollback()
     except (Error, ValueError) as error:
@@ -713,12 +778,36 @@ def forgot_password():
                 pass
 
     # Email only a newly created link. / 只发送这次新建立的链接。
+    # Send the reset email only after account verification.
     if token is not None:
         reset_url = base_url + url_for("reset_password", token=token)
+
         try:
             send_reset_email(email, reset_url)
         except (OSError, smtplib.SMTPException, ValueError) as error:
-            app.logger.warning("Reset email failed: %s", type(error).__name__)
+            app.logger.warning(
+                "Reset email sending failed: %s",
+            type(error).__name__,
+            )
+
+            # Invalidate the token because sending failed.
+            invalidate_unsent_reset_token(token)
+
+            session.pop("reset_request_email", None)
+            session["forgot_csrf"] = secrets.token_urlsafe(32)
+
+            return render_template(
+                "forgot_password.html",
+                csrf_token=session["forgot_csrf"],
+                email=email,
+                message=(
+                    "Unable to send the reset email. "
+                    "Please try again later."
+                ),
+        ), 503
+
+        app.logger.info("Reset email accepted by SMTP server.")
+
     return redirect(url_for(status_page), code=303)
 
 
