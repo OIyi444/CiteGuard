@@ -578,47 +578,6 @@ def send_reset_email(recipient, reset_url):
                 raise smtplib.SMTPRecipientsRefused(refused)
 
 
-def invalidate_unsent_reset_token(token):
-    """Invalidate a reset token when sending its email fails."""
-
-    connection = None
-    cursor = None
-
-    try:
-        connection = get_connection()
-        cursor = connection.cursor()
-
-        token_hash = hashlib.sha256(token.encode()).hexdigest()
-
-        cursor.execute(
-            "UPDATE PasswordResetToken "
-            "SET used_at = UTC_TIMESTAMP() "
-            "WHERE token_hash = %s AND used_at IS NULL",
-            (token_hash,),
-        )
-
-        connection.commit()
-
-    except (Error, ValueError) as error:
-        if connection:
-            try:
-                connection.rollback()
-            except Error:
-                pass
-
-        app.logger.error(
-            "Failed to invalidate unsent reset token: %s",
-            type(error).__name__,
-        )
-
-    finally:
-        if cursor:
-            cursor.close()
-
-        if connection:
-            connection.close()
-
-
 # Limit repeated reset requests from one IP. / 限制同一 IP 重复申请重设链接。
 def reset_request_allowed():
     """Limit this process to five reset requests per IP in fifteen minutes."""
@@ -686,9 +645,11 @@ def forgot_password():
                                message="Enter a valid email address."), 400
     if not resend:
         session["reset_request_email"] = email
-    status_page = "forgot_resent" if resend else "forgot_sent"
     # Show a retry message when the IP limit is reached. / 此 IP 达到上限时显示稍后再试。
     if not reset_request_allowed():
+        if resend:
+            flash("Too many reset requests. Please try again later.", "reset_resend_error")
+            return redirect(url_for("forgot_sent"), code=303)
         session.pop("reset_request_email", None)
         session["forgot_csrf"] = secrets.token_urlsafe(32)
         return render_template(
@@ -698,7 +659,6 @@ def forgot_password():
 
     connection = None
     cursor = None
-    token = None
     try:
         connection = get_connection()
         cursor = connection.cursor()
@@ -711,6 +671,10 @@ def forgot_password():
         # Ask for another email when no local password exists. / 没有本地密码账户时提示更换邮箱。
         if not student or not student[1]:
             connection.rollback()
+            if resend:
+                flash("Unable to resend the reset email. Please try again later.",
+                      "reset_resend_error")
+                return redirect(url_for("forgot_sent"), code=303)
             session.pop("reset_request_email", None)
             session["forgot_csrf"] = secrets.token_urlsafe(32)
 
@@ -730,27 +694,34 @@ def forgot_password():
             ), 400
 
         
-        # Do not create another link during the cooldown. / 冷却期内不重复建立链接。
+        # Every allowed request gets a new token; older valid links remain usable.
+        token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
         cursor.execute(
-            "SELECT COUNT(*) FROM PasswordResetToken WHERE student_id = %s "
-            "AND used_at IS NULL AND expires_at > UTC_TIMESTAMP() + INTERVAL 20 MINUTE",
-            (student[0],)
+            "INSERT INTO PasswordResetToken (student_id, token_hash, expires_at) "
+            "VALUES (%s, %s, UTC_TIMESTAMP() + INTERVAL 30 MINUTE)",
+            (student[0], token_hash)
         )
-        if cursor.fetchone()[0] == 0:
-            # Store only the token hash in MySQL. / MySQL 只储存 token 的 hash。
-            token = secrets.token_urlsafe(32)
-            token_hash = hashlib.sha256(token.encode()).hexdigest()
-            cursor.execute(
-                "INSERT INTO PasswordResetToken (student_id, token_hash, expires_at) "
-                "VALUES (%s, %s, UTC_TIMESTAMP() + INTERVAL 30 MINUTE)",
-                (student[0], token_hash)
-            )
-            connection.commit()
-
-        if token is None:
+        reset_url = base_url + url_for("reset_password", token=token)
+        try:
+            send_reset_email(email, reset_url)
+        except (OSError, smtplib.SMTPException, ValueError) as error:
             connection.rollback()
+            app.logger.warning("Reset email sending failed: %s", type(error).__name__)
+            if resend:
+                flash("Unable to send the reset email. Please try again later.",
+                      "reset_resend_error")
+                return redirect(url_for("forgot_sent"), code=303)
+            session.pop("reset_request_email", None)
+            session["forgot_csrf"] = secrets.token_urlsafe(32)
+            return render_template(
+                "forgot_password.html", csrf_token=session["forgot_csrf"],
+                email=email,
+                message="Unable to send the reset email. Please try again later.",
+            ), 503
+        connection.commit()
+        app.logger.info("Reset email accepted by SMTP server.")
     except (Error, ValueError) as error:
-        token = None
         if connection:
             try:
                 connection.rollback()
@@ -758,6 +729,10 @@ def forgot_password():
                 pass
         app.logger.warning("Reset request failed: %s (errno=%s)",
                            type(error).__name__, getattr(error, "errno", None))
+        if resend:
+            flash("Unable to resend the reset email. Please try again later.",
+                  "reset_resend_error")
+            return redirect(url_for("forgot_sent"), code=303)
         session.pop("reset_request_email", None)
         session["forgot_csrf"] = secrets.token_urlsafe(32)
         return render_template(
@@ -777,48 +752,19 @@ def forgot_password():
             except Error:
                 pass
 
-    # Email only a newly created link. / 只发送这次新建立的链接。
-    # Send the reset email only after account verification.
-    if token is not None:
-        reset_url = base_url + url_for("reset_password", token=token)
-
-        try:
-            send_reset_email(email, reset_url)
-        except (OSError, smtplib.SMTPException, ValueError) as error:
-            app.logger.warning(
-                "Reset email sending failed: %s",
-            type(error).__name__,
-            )
-
-            # Invalidate the token because sending failed.
-            invalidate_unsent_reset_token(token)
-
-            session.pop("reset_request_email", None)
-            session["forgot_csrf"] = secrets.token_urlsafe(32)
-
-            return render_template(
-                "forgot_password.html",
-                csrf_token=session["forgot_csrf"],
-                email=email,
-                message=(
-                    "Unable to send the reset email. "
-                    "Please try again later."
-                ),
-        ), 503
-
-        app.logger.info("Reset email accepted by SMTP server.")
-
-    return redirect(url_for(status_page), code=303)
+    if resend:
+        flash("sent", "reset_resend_success")
+    return redirect(url_for("forgot_sent"), code=303)
 
 
 # Show request status only in the submitting session. / 仅向提交请求的 session 显示状态页。
-def forgot_status_page(resent=False):
+def forgot_status_page():
     if "reset_request_email" not in session:
         return redirect(url_for("forgot_password"), code=303)
     if "forgot_csrf" not in session:
         session["forgot_csrf"] = secrets.token_urlsafe(32)
     response = make_response(render_template(
-        "forgot_status.html", resent=resent,
+        "forgot_status.html",
         email=session["reset_request_email"],
         confirmation=RESET_CONFIRMATION,
         csrf_token=session["forgot_csrf"]
@@ -834,7 +780,7 @@ def forgot_sent():
 
 @app.route("/forgot-password/resent")
 def forgot_resent():
-    return forgot_status_page(resent=True)
+    return redirect(url_for("forgot_sent"), code=303)
 
 
 # Keep reset tokens out of referrers and browser caches. / 避免重设 token 进入 referrer 或浏览器缓存。

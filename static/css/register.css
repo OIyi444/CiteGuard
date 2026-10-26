@@ -341,6 +341,13 @@ button:focus-visible {
     overflow-wrap: anywhere;
 }
 
+.reset-resend-success {
+    background: #eaf7ed;
+    color: #176529;
+    text-align: center;
+    line-height: 1.45;
+}
+
 .reset-status-action {
     display: flex;
     align-items: center;

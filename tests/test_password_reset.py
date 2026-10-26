@@ -14,7 +14,7 @@ from app import app
 
 app_module = importlib.import_module("app")
 TEST_TOKEN = "A" * 43
-GENERIC = "If an eligible account uses that email, a reset link will be sent."
+GENERIC = "Your reset email has been submitted for delivery. Please check your inbox and spam folder."
 
 
 # Check reset requests, mail delivery, tokens, and password changes. / 检查申请、发信、token 及密码修改。
@@ -61,11 +61,8 @@ class PasswordResetTests(unittest.TestCase):
         page = self.client.get("/forgot-password").get_data(as_text=True)
         self.assertIn('name="email"', page)
 
-    def test_request_and_resend_have_distinct_generic_pages(self):
-        self.cursor.fetchone.side_effect = [
-            (7, "existing-hash"), (0,),
-            (7, "existing-hash"), (0,),
-        ]
+    def test_request_and_resend_use_same_page_with_inline_success(self):
+        self.cursor.fetchone.return_value = (7, "existing-hash")
         with patch("app.get_connection", return_value=self.connection), patch(
             "app.send_reset_email", create=True
         ) as send:
@@ -78,6 +75,7 @@ class PasswordResetTests(unittest.TestCase):
             body = sent.get_data(as_text=True)
             self.assertIn("Check your inbox", body)
             self.assertIn("This page does not confirm whether an email was sent.", body)
+            self.assertNotIn("Reset link sent again!", body)
             self.assertIn(GENERIC, body)
             self.assertIn("30 minutes", body)
             self.assertNotIn("24 hours", body)
@@ -89,12 +87,19 @@ class PasswordResetTests(unittest.TestCase):
                 "csrf_token": csrf,
             })
             self.assertEqual(resent.status_code, 303)
-            self.assertEqual(resent.location, "/forgot-password/resent")
+            self.assertEqual(resent.location, "/forgot-password/sent")
             resent_body = self.client.get(resent.location).get_data(as_text=True)
-            self.assertIn("Reset request received again", resent_body)
-            self.assertIn(GENERIC, resent_body)
-            self.assertIn("Use another email", resent_body)
+            self.assertIn("Check your inbox", resent_body)
+            self.assertIn("Reset link sent again!", resent_body)
+            self.assertIn("Check your inbox and spam folder.", resent_body)
+            self.assertIn('role="status"', resent_body)
+            self.assertIn("Request another link", resent_body)
             self.assertEqual(send.call_count, 2)
+            new_token = send.call_args.args[1].rsplit("/", 1)[1]
+            self.assertNotIn("Reset link sent again!", self.client.get(resent.location).get_data(as_text=True))
+            self.cursor.fetchone.return_value = (5, 7)
+            self.cursor.fetchone.side_effect = None
+            self.assertEqual(self.client.get("/reset-password/" + new_token).status_code, 200)
 
     def test_initial_form_ignores_resend_flag_and_uses_new_email(self):
         csrf = self.csrf()
@@ -109,7 +114,7 @@ class PasswordResetTests(unittest.TestCase):
             })
         body = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 400)
-        self.assertIn("This email is not registered for local password reset.", body)
+        self.assertIn("No account found with this email address.", body)
         self.assertIn('value="new@example.com"', body)
         self.assertNotIn("old@example.com", body)
         self.assertEqual(self.client.get("/forgot-password/sent").location,
@@ -126,10 +131,7 @@ class PasswordResetTests(unittest.TestCase):
         self.assertNotIn("<b>@example.com", body)
 
     def test_resend_reuses_submitted_email_after_cooldown(self):
-        self.cursor.fetchone.side_effect = [
-            (7, "existing-hash"), (0,),
-            (7, "existing-hash"), (0,),
-        ]
+        self.cursor.fetchone.return_value = (7, "existing-hash")
         with patch("app.get_connection", return_value=self.connection), patch(
             "app.send_reset_email", create=True
         ) as send:
@@ -139,16 +141,19 @@ class PasswordResetTests(unittest.TestCase):
             response = self.client.post("/forgot-password/resend", data={
                 "email": "other@example.com", "csrf_token": csrf,
             })
-        self.assertEqual(response.location, "/forgot-password/resent")
+        self.assertEqual(response.location, "/forgot-password/sent")
         self.assertEqual(send.call_count, 2)
         self.assertEqual([call.args[0] for call in send.call_args_list],
                          ["student@example.com", "student@example.com"])
 
     def test_status_pages_require_an_email_from_this_browser_session(self):
-        for route in ("/forgot-password/sent", "/forgot-password/resent"):
-            response = self.client.get(route)
-            self.assertEqual(response.status_code, 303)
-            self.assertEqual(response.location, "/forgot-password")
+        response = self.client.get("/forgot-password/sent")
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.location, "/forgot-password")
+        legacy = self.client.get("/forgot-password/resent")
+        self.assertEqual(legacy.status_code, 303)
+        self.assertEqual(legacy.location, "/forgot-password/sent")
+        self.assertEqual(self.client.get(legacy.location).location, "/forgot-password")
 
     # Local-account eligibility and link creation / 本地账户资格与链接建立
     def test_known_local_account_gets_hashed_30_minute_token_and_email(self):
@@ -193,7 +198,7 @@ class PasswordResetTests(unittest.TestCase):
             response = self.post_forgot(email="missing@example.com")
         body = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 400)
-        self.assertIn("This email is not registered for local password reset.", body)
+        self.assertIn("No account found with this email address.", body)
         self.assertIn('value="missing@example.com"', body)
         self.assertNotIn("Check your inbox", body)
         self.assertEqual(self.client.get("/forgot-password/sent").location,
@@ -201,7 +206,8 @@ class PasswordResetTests(unittest.TestCase):
         send.assert_not_called()
 
     def test_unknown_and_google_only_accounts_get_same_form_error_without_email(self):
-        for student in (None, (7, None)):
+        for student, expected in ((None, "No account found with this email address."),
+                                  ((7, None), "This account uses Google Sign-In.")):
             self.cursor.fetchone.return_value = student
             self.cursor.execute.reset_mock()
             with patch("app.get_connection", return_value=self.connection), patch(
@@ -209,8 +215,7 @@ class PasswordResetTests(unittest.TestCase):
             ) as send:
                 response = self.post_forgot()
             self.assertEqual(response.status_code, 400)
-            self.assertIn("This email is not registered for local password reset.",
-                          response.get_data(as_text=True))
+            self.assertIn(expected, response.get_data(as_text=True))
             self.assertTrue(any("WHERE email = %s" in call.args[0]
                                 for call in self.cursor.execute.call_args_list))
             send.assert_not_called()
@@ -257,16 +262,18 @@ class PasswordResetTests(unittest.TestCase):
         connect.assert_not_called()
 
     # Per-account cooldown and IP request limit / 单个账户冷却期及 IP 请求限制
-    def test_per_account_cooldown_skips_new_link(self):
-        self.cursor.fetchone.side_effect = [(7, "existing-hash"), (1,)]
+    def test_existing_active_token_does_not_suppress_new_request(self):
+        self.cursor.fetchone.return_value = (7, "existing-hash")
         with patch("app.get_connection", return_value=self.connection), patch(
             "app.send_reset_email", create=True
         ) as send:
             response = self.post_forgot()
-        self.assertIn(GENERIC, response.get_data(as_text=True))
-        send.assert_not_called()
-        self.assertFalse(any("INSERT INTO PasswordResetToken" in c.args[0]
+        self.assertIn("Check your inbox", response.get_data(as_text=True))
+        send.assert_called_once()
+        self.assertFalse(any("SELECT COUNT(*) FROM PasswordResetToken" in c.args[0]
                              for c in self.cursor.execute.call_args_list))
+        self.assertEqual(sum("INSERT INTO PasswordResetToken" in c.args[0]
+                             for c in self.cursor.execute.call_args_list), 1)
 
     def test_ip_rate_limit_restricts_repeated_requests(self):
         self.cursor.fetchone.return_value = None
@@ -277,6 +284,23 @@ class PasswordResetTests(unittest.TestCase):
         self.assertIn("Too many reset requests. Please try again later.",
                       responses[-1].get_data(as_text=True))
         self.assertEqual(self.connection.cursor.call_count, 5)
+
+    def test_resends_count_towards_ip_limit_and_do_not_send_when_limited(self):
+        self.cursor.fetchone.return_value = (7, "existing-hash")
+        with patch("app.get_connection", return_value=self.connection), patch(
+            "app.send_reset_email", create=True
+        ) as send:
+            self.post_forgot()
+            for index in range(5):
+                page = self.client.get("/forgot-password/sent").get_data(as_text=True)
+                csrf = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+                response = self.client.post("/forgot-password/resend", data={"csrf_token": csrf})
+                self.assertEqual(response.location, "/forgot-password/sent")
+                if index == 4:
+                    body = self.client.get(response.location).get_data(as_text=True)
+                    self.assertIn("Too many reset requests.", body)
+                    self.assertNotIn("Reset link sent again!", body)
+        self.assertEqual(send.call_count, 5)
 
     def test_password_pages_use_open_and_closed_eye_controls(self):
         self.cursor.fetchone.return_value = (5, 7)
@@ -367,6 +391,7 @@ class PasswordResetTests(unittest.TestCase):
     # SMTP delivery and safe failure handling / SMTP 发信及安全故障处理
     def test_smtp_sender_uses_starttls_and_environment_credentials(self):
         with patch("app.smtplib.SMTP") as smtp:
+            smtp.return_value.__enter__.return_value.send_message.return_value = {}
             app_module.send_reset_email(
                 "student@example.com", "http://127.0.0.1:5000/reset-password/test"
             )
@@ -381,6 +406,7 @@ class PasswordResetTests(unittest.TestCase):
     def test_smtp_ssl_configuration_uses_encrypted_connection(self):
         with patch.dict(os.environ, {"SMTP_USE_SSL": "true", "SMTP_PORT": "465"}):
             with patch("app.smtplib.SMTP_SSL") as smtp:
+                smtp.return_value.__enter__.return_value.send_message.return_value = {}
                 app_module.send_reset_email(
                     "student@example.com", "https://citeguard.example/reset-password/test"
                 )
@@ -402,10 +428,47 @@ class PasswordResetTests(unittest.TestCase):
         ):
             response = self.post_forgot()
         body = response.get_data(as_text=True)
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(GENERIC, body)
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("Unable to send the reset email.", body)
+        self.connection.rollback.assert_called_once()
+        self.connection.commit.assert_not_called()
         self.assertNotIn("private mail detail", body)
         self.assertNotIn("/reset-password/", body)
+
+    def test_failed_resend_keeps_old_token_and_shows_inline_error(self):
+        def fetch_account_or_count():
+            if "SELECT COUNT" in self.cursor.execute.call_args.args[0]:
+                return (0,)
+            return (7, "existing-hash")
+        self.cursor.fetchone.side_effect = fetch_account_or_count
+        with patch("app.get_connection", return_value=self.connection), patch(
+            "app.send_reset_email", create=True
+        ) as send:
+            first = self.post_forgot()
+            self.assertIn("Check your inbox", first.get_data(as_text=True))
+            old_token = send.call_args.args[1].rsplit("/", 1)[1]
+            page = self.client.get("/forgot-password/sent").get_data(as_text=True)
+            csrf = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+            send.side_effect = OSError("private mail detail")
+            response = self.client.post("/forgot-password/resend", data={"csrf_token": csrf})
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.location, "/forgot-password/sent")
+        body = self.client.get(response.location).get_data(as_text=True)
+        self.assertIn("Unable to send the reset email.", body)
+        self.assertNotIn("Reset link sent again!", body)
+        old_hash = hashlib.sha256(old_token.encode()).hexdigest()
+        new_hash = hashlib.sha256(send.call_args.args[1].rsplit("/", 1)[1].encode()).hexdigest()
+        self.assertNotEqual(old_hash, new_hash)
+        self.assertNotEqual(old_hash, new_hash)
+        self.assertFalse(any(call.args[0].startswith("UPDATE PasswordResetToken")
+                             for call in self.cursor.execute.call_args_list))
+        self.connection.rollback.assert_called_once()
+        self.assertEqual(self.connection.commit.call_count, 1)
+        self.cursor.fetchone.side_effect = None
+        self.cursor.fetchone.return_value = (5, 7)
+        with patch("app.get_connection", return_value=self.connection):
+            old_link = self.client.get("/reset-password/" + old_token)
+        self.assertEqual(old_link.status_code, 200)
 
     # Roll back failed password updates / 密码更新失败时回滚
     def test_token_update_failure_rolls_back_password_change(self):

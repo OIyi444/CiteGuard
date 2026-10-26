@@ -4,7 +4,7 @@
     <!-- Page information and shared stylesheet / 页面信息与共用样式表 -->
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CiteGuard — {{ 'Reset Request Received Again' if resent else 'Check Your Inbox' }}</title>
+    <title>CiteGuard — Check Your Inbox</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/register.css') }}">
 </head>
 <body>
@@ -25,21 +25,24 @@
             </svg>
         </div>
         <!-- Request status and submitted email / 申请状态及提交的邮箱 -->
-        <h1>{{ 'Reset request received again' if resent else 'Check your inbox' }}</h1>
+        <h1>Check your inbox</h1>
         <p class="reset-status-copy">Reset request for <strong class="reset-status-email">{{ email }}</strong></p>
         <p class="reset-status-copy" role="status">{{ confirmation }}</p>
         <p class="reset-status-copy">This page does not confirm whether an email was sent.</p>
-        <!-- Show the appropriate resend or first-request action / 显示再次发送或首次申请的操作 -->
-        {% if resent %}
-            <p class="reset-status-copy">For security, repeated requests may not send another link within 10 minutes.</p>
-            <a class="submit reset-status-action" href="{{ url_for('forgot_password') }}">Use another email</a>
-        {% else %}
-            <p class="reset-status-copy">If a link is sent, it expires after 30 minutes. Check your inbox or spam folder.</p>
-            <form method="post" action="{{ url_for('forgot_resend') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button class="submit reset-status-action" type="submit">Request another link</button>
-            </form>
-        {% endif %}
+        {% with notices = get_flashed_messages(with_categories=true, category_filter=['reset_resend_success', 'reset_resend_error']) %}
+            {% for category, message in notices %}
+                {% if category == 'reset_resend_success' %}
+                    <p class="notice reset-resend-success" role="status"><strong>Reset link sent again!</strong><br>Check your inbox and spam folder.</p>
+                {% else %}
+                    <p class="notice error" role="alert">{{ message }}</p>
+                {% endif %}
+            {% endfor %}
+        {% endwith %}
+        <p class="reset-status-copy">If a link is sent, it expires after 30 minutes. Check your inbox or spam folder.</p>
+        <form method="post" action="{{ url_for('forgot_resend') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="submit reset-status-action" type="submit">Request another link</button>
+        </form>
         <!-- Return to Sign In / 返回登录页面 -->
         <p class="foot"><a href="{{ url_for('login') }}">Back to Sign In</a></p>
     </main>
