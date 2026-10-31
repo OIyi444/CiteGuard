@@ -1,0 +1,214 @@
+"""Locate the main reference list without changing Parsing Schema 1.0."""
+
+import re
+
+from .enums import (CitationStyle, DiagnosticSeverity, ExtractionStatus,
+                    ReferenceRegionStatus, DocumentFormat)
+from .models import Diagnostic, DocumentExtractionResult, ReferenceRegion
+from .reference_units import ReferenceTextUnit, text_units
+from .validation import validate_extraction_result
+
+
+_HEADING = re.compile(r"^(?:(?:\d+(?:\.\d+)*\.?\s+))?"
+                      r"(references?|reference list|bibliography)$", re.I)
+_TOC_LINE = re.compile(r"\.{3,}\s*\d+\s*$")
+_SECTION_END = re.compile(r"^(?:appendix(?:es)?(?:\s+[A-Z0-9][\w .:-]*)?|"
+                          r"chapter\s+\d+(?:[. :]\s*.*)?|conclusion|acknowledg(?:e)?ments?)$", re.I)
+_NUMBERED_MAJOR_END = re.compile(
+    r"^\d+(?:\.\d+)*\.?\s+(?:conclusions?|discussion|recommendations?)$", re.I)
+_IEEE_START = re.compile(r"^\[\d+\]\s*\S")
+_APA_DATE = re.compile(r"\((?:[12]\d{3}[a-z]?|n\.d\.)\)", re.I)
+_YEAR = re.compile(r"\b(?:[12]\d{3}|n\.d\.)\b", re.I)
+_UNCERTAIN_FLAGS = {"READING_ORDER_UNCERTAIN", "OVERLAPPING_TEXT",
+                    "UNRELIABLE_UNICODE", "UNSUPPORTED_INLINE_CONTENT"}
+_UNCERTAIN_DIAGNOSTICS = {"PAGE_UNREADABLE", "IMAGE_ONLY_PAGE", "STRUCTURE_UNREADABLE",
+                          "READING_ORDER_UNCERTAIN", "OVERLAPPING_TEXT", "UNRELIABLE_UNICODE"}
+
+
+def _bibliographic_strength(text: str, style: CitationStyle) -> int:
+    if style is CitationStyle.IEEE:
+        return 2 if _IEEE_START.match(text) else 0
+    if text and text[0].isupper() and _APA_DATE.search(text):
+        return 2
+    if text and text[0].isupper() and len(text) >= 18 and _YEAR.search(text):
+        return 1
+    return 0
+
+
+def _usable_content(unit: ReferenceTextUnit) -> bool:
+    text = unit.text.strip()
+    return (len(text) >= 4 and any(character.isalpha() for character in text)
+            and not re.fullmatch(r"(?:\d{1,4}|[ivxlcdm]{1,8})", text, re.I)
+            and not _TOC_LINE.search(text) and not _section_end(text))
+
+
+def _section_end(text: str) -> bool:
+    return bool(_SECTION_END.fullmatch(text) or _NUMBERED_MAJOR_END.fullmatch(text))
+
+
+def _toc_context(units, style: CitationStyle) -> tuple[bool, ...]:
+    """Track actual contents structure, rather than a fixed number of lines."""
+    inside = False
+    toc_page = None
+    states = []
+    for index, unit in enumerate(units):
+        text = unit.text.strip()
+        page = unit.block.source_location.page_number
+        if text.casefold() in ("table of contents", "contents"):
+            inside, toc_page = True, page
+        elif inside and toc_page is not None and page != toc_page:
+            inside = False
+        elif inside and _HEADING.fullmatch(text):
+            following = units[index + 1:index + 3]
+            if (following and not _TOC_LINE.search(following[0].text)
+                    and _bibliographic_strength(following[0].text, style)):
+                inside = False
+        elif inside and not _TOC_LINE.search(text):
+            if (text.casefold() in ("introduction", "abstract")
+                    or unit.block.block_type == "heading"
+                    or (len(text) >= 12 and not re.search(r"\s+\d+\s*$", text))):
+                inside = False
+        states.append(inside)
+    return tuple(states)
+
+
+def _appendix_context(units) -> tuple[bool, ...]:
+    inside = False
+    states = []
+    for unit in units:
+        states.append(inside)
+        text = unit.text.strip()
+        if re.match(r"^appendix(?:es)?(?:\s|$)", text, re.I):
+            inside = True
+        elif re.match(r"^(?:chapter\s+\d+|conclusion)$", text, re.I):
+            inside = False
+    return tuple(states)
+
+
+def _embedded_pdf_word(units, index: int) -> bool:
+    """A line inside an existing PDF source block is not a new section heading."""
+    if index == 0:
+        return False
+    current = units[index].block.source_location
+    previous = units[index - 1].block.source_location
+    return (current.file_type is DocumentFormat.PDF
+            and current.source_block_index is not None
+            and current.page_index == previous.page_index
+            and current.source_block_index == previous.source_block_index)
+
+
+def _candidate_content(units, index: int, heading_indices: set[int]
+                       ) -> tuple[ReferenceTextUnit, ...]:
+    content = []
+    for position in range(index + 1, len(units)):
+        unit = units[position]
+        text = unit.text.strip()
+        if (position in heading_indices or _section_end(text)
+                or unit.block.block_type == "heading"):
+            break
+        if _usable_content(unit):
+            content.append(unit)
+    return tuple(content)
+
+
+def _original_heading(unit: ReferenceTextUnit) -> str:
+    raw = unit.block.raw_text
+    start = raw.rfind("\n", 0, unit.span.start_offset) + 1
+    end = raw.find("\n", unit.span.end_offset)
+    return raw[start:end if end >= 0 else len(raw)].rstrip("\r")
+
+
+def detect_reference_section(extraction: DocumentExtractionResult
+                             ) -> tuple[ReferenceRegion, tuple[Diagnostic, ...]]:
+    """Return a region whose source spans cover content, excluding its heading."""
+    validate_extraction_result(extraction)
+    diagnostics = []
+
+    def warn(code: str, message: str) -> str:
+        diagnostic_id = f"refsec{len(diagnostics) + 1:04d}"
+        diagnostics.append(Diagnostic(diagnostic_id, "reference_section_detection",
+                                      DiagnosticSeverity.WARNING, code, message,
+                                      extraction.document.document_id))
+        return diagnostic_id
+
+    if extraction.extraction_status is ExtractionStatus.FAILED:
+        identifier = warn("EXTRACTION_FAILED", "Reference section cannot be assessed without extracted text.")
+        return ReferenceRegion(ReferenceRegionStatus.AMBIGUOUS, diagnostic_ids=(identifier,)), tuple(diagnostics)
+
+    units = text_units(extraction)
+    in_toc = _toc_context(units, extraction.document.citation_style)
+    in_appendix = _appendix_context(units)
+    heading_indices = {index for index, unit in enumerate(units)
+                       if _HEADING.fullmatch(unit.text.strip())
+                       and not in_toc[index] and not in_appendix[index]
+                       and not (unit.block.source_location.table_path is not None
+                                and unit.block.block_type != "heading")
+                       and not _embedded_pdf_word(units, index)}
+    candidates = []
+    for index in sorted(heading_indices):
+        unit = units[index]
+        content = _candidate_content(units, index, heading_indices)
+        strong = sum(_bibliographic_strength(item.text, extraction.document.citation_style) == 2
+                     for item in content)
+        weak = sum(_bibliographic_strength(item.text, extraction.document.citation_style) == 1
+                   for item in content)
+        heading_priority = 2 if "bibliography" in unit.text.casefold() else 4
+        score = heading_priority + min(strong, 2) * 2 + min(weak, 1)
+        if not strong and not weak and content:
+            score += 1  # A clear heading may precede an incomplete entry.
+        if heading_priority == 2 and not strong:
+            continue
+        candidates.append((score, index, unit, content, strong, weak))
+
+    if not candidates:
+        if (extraction.extraction_status is ExtractionStatus.SUCCESS
+                and not any(_bibliographic_strength(unit.text, extraction.document.citation_style)
+                            for position, unit in enumerate(units)
+                            if not in_appendix[position])):
+            return ReferenceRegion(ReferenceRegionStatus.CONFIRMED_ABSENT,
+                                   evidence=("Complete extracted text has no supported main reference heading or bibliographic region.",)), ()
+        identifier = warn("REFERENCE_REGION_UNRESOLVED",
+                          "No reliable main reference section could be identified.")
+        return ReferenceRegion(ReferenceRegionStatus.AMBIGUOUS,
+                               diagnostic_ids=(identifier,)), tuple(diagnostics)
+
+    candidates.sort(key=lambda item: (-item[0], item[1]))
+    score, index, heading, content, strong, weak = candidates[0]
+    heading_text = _original_heading(heading)
+    evidence = (f"heading_pattern:{heading.text.strip()}",
+                f"position_unit:{index + 1}/{len(units)}",
+                f"bibliographic_signals:{strong} strong, {weak} weak",
+                f"content_units:{len(content)}")
+    if len(candidates) > 1 and score - candidates[1][0] <= 1:
+        identifier = warn("COMPETING_REFERENCE_SECTIONS",
+                          "Several plausible main reference sections have similar evidence.")
+        return ReferenceRegion(ReferenceRegionStatus.AMBIGUOUS,
+                               evidence=evidence, diagnostic_ids=(identifier,)), tuple(diagnostics)
+    if not content:
+        identifier = warn("EMPTY_REFERENCE_HEADING",
+                          "A reference heading was found without assessable entries.")
+        return ReferenceRegion(ReferenceRegionStatus.AMBIGUOUS, heading_text,
+                               heading.block.block_id, evidence=evidence,
+                               diagnostic_ids=(identifier,)), tuple(diagnostics)
+
+    affected = any(_UNCERTAIN_FLAGS.intersection(unit.block.quality_flags)
+                   for unit in (heading, *content))
+    if extraction.extraction_status is ExtractionStatus.PARTIAL:
+        heading_page = heading.block.source_location.page_number
+        for diag in extraction.diagnostics:
+            if diag.code not in _UNCERTAIN_DIAGNOSTICS:
+                continue
+            page = re.search(r"Physical page (\d+)", diag.message)
+            if heading_page is None or page is None or int(page.group(1)) >= heading_page:
+                affected = True
+                break
+    if affected:
+        identifier = warn("REFERENCE_REGION_EXTRACTION_UNCERTAIN",
+                          "Extraction uncertainty affects the proposed reference region.")
+        return ReferenceRegion(ReferenceRegionStatus.AMBIGUOUS, heading_text,
+                               heading.block.block_id, evidence=evidence,
+                               diagnostic_ids=(identifier,)), tuple(diagnostics)
+
+    spans = tuple(unit.span for unit in content)
+    return ReferenceRegion(ReferenceRegionStatus.FOUND, heading_text,
+                           heading.block.block_id, spans, evidence), tuple(diagnostics)

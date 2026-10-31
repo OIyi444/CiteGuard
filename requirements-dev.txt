@@ -1,0 +1,2 @@
+# Step 0 contract tests only; no runtime dependency is added.
+pytest==8.4.2

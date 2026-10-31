@@ -15,13 +15,15 @@ import time
 from datetime import timedelta
 
 from click import Path
-from flask import Flask, flash, make_response, redirect, render_template, request, session, url_for
+from flask import Flask, flash, jsonify, make_response, redirect, render_template, request, session, url_for
 from dotenv import load_dotenv
 from mysql.connector import Error, IntegrityError
+from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 from werkzeug.security import check_password_hash, generate_password_hash
 from authlib.integrations.flask_client import OAuth
 
 from db import get_connection
+from document_extraction import ExtractionError, MAX_FILE_BYTES, extract_document
 
 
 app = Flask(__name__)
@@ -307,8 +309,9 @@ def google_username_candidate(base, number):
 # Create the student session after Google authentication. / Google 验证成功后建立学生 session。
 def google_sign_in(student_id, remember=False):
     session.clear()
-    if remember:
-        session.permanent = True
+    # Use the existing seven-day session for every successful Google sign-in.
+    # 每次 Google 登录成功都使用现有的七天 session。
+    session.permanent = True
     session["student_id"] = student_id
     return redirect(url_for("student_home"))
 
@@ -872,12 +875,105 @@ def reset_password(token):
                 pass
 
 
-# Protect the Home placeholder with a login check. / 通过登录检查保护 Home 占位页。
+# Show the signed-in student's Home page. / 显示已登录学生的 Home 页面。
 @app.get("/home")
 def student_home():
-    if session.get("student_id") is None:
+    student_id = session.get("student_id")
+    if student_id is None:
         return redirect(url_for("login"))
-    return render_template("home_placeholder.html")
+
+    connection = None
+    cursor = None
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT username FROM StudentAccount WHERE student_id = %s LIMIT 1",
+            (student_id,),
+        )
+        student = cursor.fetchone()
+    except (Error, ValueError) as error:
+        app.logger.warning(
+            "Home page failed: %s (errno=%s)",
+            type(error).__name__,
+            getattr(error, "errno", None),
+        )
+        return "Home page is temporarily unavailable. Please try again.", 503
+    finally:
+        if cursor:
+            try:
+                cursor.close()
+            except Error:
+                pass
+        if connection:
+            try:
+                connection.close()
+            except Error:
+                pass
+
+    if not student:
+        session.clear()
+        return redirect(url_for("login"))
+    if "upload_csrf" not in session:
+        session["upload_csrf"] = secrets.token_urlsafe(32)
+    return render_template("home_placeholder.html", username=student[0],
+                           upload_csrf=session["upload_csrf"])
+
+
+# Accept an authenticated upload for text extraction only. / 仅为已登录用户提取上传文件的文字。
+@app.post("/upload")
+def upload_document():
+    if session.get("student_id") is None:
+        return jsonify(message="Please sign in before uploading a document."), 401
+
+    # Allow multipart overhead while enforcing the exact file limit below.
+    # 允许少量表单开销，文件本身仍严格限制为 10 MB。
+    request.max_content_length = MAX_FILE_BYTES + 64 * 1024
+    request.max_form_memory_size = 64 * 1024
+    request.max_form_parts = 3
+    if request.content_length is not None and request.content_length > request.max_content_length:
+        return jsonify(message="Choose a file no larger than 10 MB."), 413
+    storage = None
+    try:
+        form = request.form
+        storage = request.files.get("document")
+        expected = session.get("upload_csrf", "")
+        received = form.get("csrf_token", "")
+        if not expected or not hmac.compare_digest(received, expected):
+            return jsonify(message="This upload session expired. Refresh the page and try again."), 403
+
+        style = form.get("citation_style", "")
+        if style not in {"apa7", "ieee"}:
+            return jsonify(message="Select APA 7th Edition or IEEE Style."), 400
+        if storage is None:
+            return jsonify(message="Select a DOCX or PDF file."), 400
+
+        data = storage.stream.read(MAX_FILE_BYTES + 1)
+        if len(data) > MAX_FILE_BYTES:
+            return jsonify(message="Choose a file no larger than 10 MB."), 413
+
+        result = extract_document(data, storage.filename or "")
+        response = jsonify(
+            message="Text extracted successfully. Citation checking is coming later.",
+            document_type=result.document_type,
+            citation_style=style,
+            character_count=len(result.text),
+            page_count=result.page_count,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    except RequestEntityTooLarge:
+        return jsonify(message="Choose a file no larger than 10 MB."), 413
+    except BadRequest:
+        return jsonify(message="The upload request is invalid. Please try again."), 400
+    except ExtractionError as error:
+        return jsonify(message=str(error)), 400
+    except (OSError, ValueError) as error:
+        app.logger.warning("Upload failed: %s", type(error).__name__)
+        return jsonify(message="The document could not be read. Please try another file."), 400
+    finally:
+        if storage is not None:
+            storage.close()
 
 
 # End the current session through POST. / 通过 POST 结束当前 session。

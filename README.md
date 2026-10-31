@@ -146,9 +146,16 @@ Open `http://127.0.0.1:5000/register` for Phase 2 registration. The form uses
 username, email, password, and password confirmation. A successful submission
 creates a row in `StudentAccount` with a password hash. It then redirects to
 Sign In and shows a small success message. Open `http://127.0.0.1:5000/login`
-for local username/email and password sign in. Successful sign in opens a
-protected `/home` placeholder; the full Home page is not implemented yet.
-Logout uses the button on that placeholder page.
+for local username/email and password sign in. Successful sign in opens the
+protected `/home` page. Choose a DOCX or selectable-text PDF (up to 10 MB),
+select APA 7th Edition or IEEE Style, then press **Extract Text**. The page
+reports extraction status only; citation checking and reports are not yet
+implemented. Uploaded documents are processed temporarily and are not saved.
+Scanned or image-only PDFs are rejected because OCR is not implemented.
+Safety limits also reject PDFs over 500 pages, DOCX packages expanding beyond
+50 MB, PDF content streams over 20 MB decoded or 4 MB of page content,
+and documents with more than 5 million extracted characters.
+Logout uses the button on the Home page.
 
 To stop Flask, press **Ctrl + C** in the Terminal.
 
@@ -164,7 +171,7 @@ Run from the application folder:
 ..\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-These tests check the Phase 1 starter route and the Phase 2 registration flow.
+These tests check the existing routes and the upload/text extraction flow.
 By default, registration tests use a replacement database connection, so they
 do not add or delete rows in the real MySQL database.
 

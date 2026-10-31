@@ -1,22 +1,101 @@
 <!doctype html>
 <html lang="en">
 <head>
-    <!-- Page information / 页面信息 -->
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CiteGuard — Home Placeholder</title>
+    <title>CiteGuard — Home page</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+    <script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
 </head>
-
 <body>
-    <main>
-        <!-- Mark this page as a placeholder / 明确标示这是占位页面 -->
-        <h1>CiteGuard Home page</h1>
-        <p>This is a placeholder. The Home page features are not implemented yet.</p>
+    <header class="topbar">
+        <nav class="topbar-inner" aria-label="Main navigation">
+            <div class="brand" aria-label="CiteGuard">
+                <svg viewBox="0 0 24 28" fill="none" aria-hidden="true">
+                    <path d="M5 2h10l5 5v18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z M15 2v6h5 M7 13h9 M7 17h9 M7 21h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>CiteGuard</span>
+            </div>
+            <div class="account">
+                <span class="avatar" aria-hidden="true">{{ username[0]|upper }}</span>
+                <span class="username">{{ username }}</span>
+                <form id="logout-form" method="post" action="{{ url_for('logout') }}">
+                    <button class="logout-button" type="submit">Logout</button>
+                </form>
+            </div>
+        </nav>
+    </header>
 
-        <!-- Logout must use POST / 登出必须使用 POST -->
-        <form method="post" action="{{ url_for('logout') }}">
-            <button type="submit">Logout</button>
-        </form>
+    <main class="home-main">
+        <section class="intro" aria-labelledby="page-title">
+            <h1 id="page-title">Check Your Citation and References</h1>
+            <p>Upload your document and let CiteGuard help<br class="desktop-break"> you review citation and reference issues.</p>
+        </section>
+
+        <section class="check-panel" aria-label="Document checking">
+            <div class="dropzone" id="dropzone">
+                <svg class="document-icon" viewBox="0 0 32 38" fill="none" aria-hidden="true">
+                    <path d="M5 1h15l7 7v27a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z M20 1v8h7 M9 19h12 M9 25h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <p class="upload-title">Upload your document here</p>
+                <p class="upload-hint" id="upload-hint" aria-live="polite">
+                    <span id="formats-message">Supported formats: DOCX, PDF (10 MB maximum)</span>
+                    <span id="selection-message" hidden>Selected file: <strong id="selected-file"></strong> press Extract Text to proceed</span>
+                    <span id="upload-error" hidden></span>
+                </p>
+                <input class="visually-hidden" id="document" name="document" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="upload-hint upload-feedback">
+                <label class="browse-button" for="document">Browse file</label>
+                <input id="upload-csrf" name="csrf_token" type="hidden" value="{{ upload_csrf }}">
+            </div>
+            <div class="check-controls">
+                <div class="style-field">
+                    <label for="citation-style">Citation Style:</label>
+                    <select id="citation-style" name="citation_style">
+                        <option value="">Select Style</option>
+                        <option value="apa7">APA 7th Edition</option>
+                        <option value="ieee">IEEE Style</option>
+                    </select>
+                </div>
+                <button class="check-button" id="check-button" type="button" data-upload-url="{{ url_for('upload_document') }}">Extract Text</button>
+            </div>
+            <p class="check-feedback" id="upload-feedback" role="status" aria-live="polite" hidden></p>
+        </section>
+
+        <section class="recent-check" aria-labelledby="recent-title">
+            <div class="recent-heading">
+                <h2 id="recent-title">Recent Check</h2>
+                <button class="view-all" type="button" disabled title="Checking history is coming soon">View all</button>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Document</th>
+                            <th scope="col">Citation Style</th>
+                            <th scope="col">Date</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="empty-history" colspan="4">No checks yet. Checking history and View Report are coming soon.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </main>
+
+    <dialog class="logout-dialog" id="logout-dialog"
+            aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-description">
+        <h2 id="logout-dialog-title">Are you sure you want to Log out?</h2>
+        <p id="logout-dialog-description">You'll need to sign in again to access your account.</p>
+        <div class="logout-actions">
+            <button class="logout-cancel" id="close-logout-dialog" type="button" autofocus>Close</button>
+            <form method="post" action="{{ url_for('logout') }}">
+                <button class="logout-confirm" type="submit">Logout</button>
+            </form>
+        </div>
+    </dialog>
 </body>
 </html>

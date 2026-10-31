@@ -1,6 +1,8 @@
 """Google account integration tests without real OAuth or MySQL writes."""
 
 import unittest
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from http.cookies import SimpleCookie
 from unittest.mock import patch
 
@@ -81,6 +83,10 @@ class Cursor:
                     if data[0] == username or data[1] == email:
                         self.row = (student_id, data[2])
                         break
+            elif "where student_id = %s" in query:
+                student_id = values[0]
+                data = store.students.get(student_id)
+                self.row = (data[0],) if data else None
             elif "where email = %s and student_id = %s" in query:
                 email, student_id = values
                 data = store.students.get(student_id)
@@ -201,15 +207,35 @@ class GoogleAuthTests(unittest.TestCase):
             self.assertTrue(saved.permanent)
             self.assertEqual(saved["student_id"], student_id)
 
-    def test_unchecked_google_login_uses_browser_session_cookie(self):
+    def test_google_login_without_checkbox_survives_reopen_until_logout(self):
         self.start_google()
         response = self.callback()
         self.assertEqual(response.location, "/home")
         cookie = SimpleCookie()
         cookie.load(response.headers["Set-Cookie"])
-        self.assertFalse(cookie["session"]["expires"])
+        self.assertTrue(cookie["session"]["expires"])
+        expiry = parsedate_to_datetime(cookie["session"]["expires"])
+        remaining = (expiry - datetime.now(timezone.utc)).total_seconds()
+        self.assertGreater(remaining, 604790)
+        self.assertLess(remaining, 604810)
         with self.client.session_transaction() as saved:
-            self.assertFalse(saved.permanent)
+            self.assertTrue(saved.permanent)
+            self.assertIn("student_id", saved)
+        self.assertEqual(self.client.get("/home").status_code, 200)
+
+        reopened = app.test_client()
+        reopened.set_cookie("session", cookie["session"].value)
+        self.assertEqual(reopened.get("/login").location, "/home")
+        self.assertEqual(reopened.get("/home").status_code, 200)
+        self.assertNotIn("Set-Cookie", reopened.get("/home").headers)
+
+        logout = reopened.post("/logout")
+        self.assertEqual(logout.location, "/login")
+        cleared = SimpleCookie()
+        cleared.load(logout.headers["Set-Cookie"])
+        self.assertEqual(cleared["session"]["expires"], "Thu, 01 Jan 1970 00:00:00 GMT")
+        self.assertEqual(reopened.get("/login").status_code, 200)
+        self.assertEqual(reopened.get("/home").location, "/login")
 
     def test_remembered_google_link_applies_only_after_password_confirmation(self):
         password = "ExistingPass123!"
@@ -248,7 +274,8 @@ class GoogleAuthTests(unittest.TestCase):
                          {("google", "https://accounts.google.com", "sub-1"): student_id})
         self.assertIn("linked_at", self.store.identity_sql[0])
         with self.client.session_transaction() as saved:
-            self.assertEqual(dict(saved), {"student_id": student_id})
+            self.assertEqual(saved["student_id"], student_id)
+            self.assertTrue(saved.permanent)
 
     def test_existing_identity_uses_subject_even_after_email_changes(self):
         student_id = self.store.student("existing", "old@example.com", None)
@@ -257,7 +284,8 @@ class GoogleAuthTests(unittest.TestCase):
         self.assertEqual(response.location, "/home")
         self.assertEqual(len(self.store.students), 1)
         with self.client.session_transaction() as saved:
-            self.assertEqual(dict(saved), {"student_id": student_id})
+            self.assertEqual(saved["student_id"], student_id)
+            self.assertTrue(saved.permanent)
 
     # Link an existing local account only after password confirmation. / 确认本地密码后才关联现有账号。
     def test_local_email_collision_requires_password_then_both_logins_work(self):
@@ -280,11 +308,15 @@ class GoogleAuthTests(unittest.TestCase):
         self.assertEqual(linked.location, "/home")
         self.assertEqual(self.store.identities,
                          {("google", "https://accounts.google.com", "sub-1"): student_id})
+        with self.client.session_transaction() as saved:
+            self.assertTrue(saved.permanent)
         self.client.post("/logout")
         self.assertEqual(self.callback().location, "/home")
         self.client.post("/logout")
         local = self.client.post("/login", data={"identifier": "local", "password": password})
         self.assertEqual(local.location, "/home")
+        with self.client.session_transaction() as saved:
+            self.assertFalse(saved.permanent)
 
     def test_different_google_identity_does_not_inherit_existing_link(self):
         password = "ExistingPass123!"
