@@ -70,7 +70,10 @@ class LoginTests(unittest.TestCase):
         self.cursor.close.assert_called_once()
         self.connection.close.assert_called_once()
 
-        home = self.client.get("/home")
+        home_connection = Mock()
+        home_connection.cursor.return_value.fetchone.return_value = ("student_01",)
+        with patch("app.get_connection", return_value=home_connection):
+            home = self.client.get("/home")
         self.assertEqual(home.status_code, 200)
         self.assertIn("Home page", home.get_data(as_text=True))
 
@@ -149,8 +152,11 @@ class LoginTests(unittest.TestCase):
 
         restarted = app.test_client()
         restarted.set_cookie("session", cookie["session"].value)
-        self.assertEqual(restarted.get("/home").status_code, 200)
-        self.assertNotIn("Set-Cookie", restarted.get("/home").headers)
+        home_connection = Mock()
+        home_connection.cursor.return_value.fetchone.return_value = ("student_01",)
+        with patch("app.get_connection", return_value=home_connection):
+            self.assertEqual(restarted.get("/home").status_code, 200)
+            self.assertNotIn("Set-Cookie", restarted.get("/home").headers)
 
     def test_remembered_user_reopening_login_page_goes_to_home(self):
         response = self.post(remember=True)
