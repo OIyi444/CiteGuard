@@ -6,6 +6,7 @@
     <title>CiteGuard — Home page</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
     <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/history_delete.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/report.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
 </head>
@@ -52,8 +53,11 @@
                 <h2 id="recent-title">Recent Checks</h2>
                 <a class="view-all" href="{{ url_for('student_history') }}">View All</a>
             </div>
+            {% for category, message in get_flashed_messages(with_categories=true, category_filter=['history_success', 'history_error']) %}
+            <p class="history-feedback {{ category }}" role="status">{{ message }}</p>
+            {% endfor %}
             <div class="table-scroll">
-                <table>
+                <table class="checks-table">
                     <thead>
                         <tr>
                             <th scope="col">Document</th>
@@ -65,10 +69,15 @@
                     <tbody>
                         {% for record in recent_records %}
                         <tr>
-                            <td>{{ record.document_name }}</td>
+                            <td class="record-name">{{ record.document_name }}</td>
                             <td>{{ record.citation_style }}</td>
                             <td>{{ record.checked_at.strftime('%d %b %Y, %H:%M UTC') }}</td>
-                            <td><a class="report-link" href="{{ url_for('saved_report', check_id=record.check_id) }}">View Report</a></td>
+                            <td><div class="record-actions">
+                                <a class="report-link" href="{{ url_for('saved_report', check_id=record.check_id) }}">View Report</a>
+                                <button class="delete-record-button" type="button" data-delete-url="{{ url_for('delete_history_record', check_id=record.check_id) }}" data-filename="{{ record.document_name }}" aria-label="Delete checking record for {{ record.document_name }}">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6"/></svg>
+                                </button>
+                            </div></td>
                         </tr>
                         {% else %}
                         <tr><td class="empty-history" colspan="4">No saved checks yet. Your completed checks will appear here.</td></tr>
@@ -81,6 +90,8 @@
 
     {% include '_report_view.html' %}
 
+    {% set delete_source = 'home' %}
+    {% include '_delete_history_dialog.html' %}
     {% include '_logout_dialog.html' %}
 </body>
 </html>

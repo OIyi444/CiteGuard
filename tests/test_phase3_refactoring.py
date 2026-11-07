@@ -22,6 +22,7 @@ EXPECTED_ROUTES = {
     ("/home", "student_home", ("GET",)),
     ("/profile", "student_profile", ("GET",)),
     ("/history", "student_history", ("GET",)),
+    ("/history/<int:check_id>/delete", "delete_history_record", ("POST",)),
     ("/report/<int:check_id>", "saved_report", ("GET",)),
     ("/upload", "upload_document", ("POST",)),
     ("/check", "check_uploaded_document", ("POST",)),
@@ -30,7 +31,7 @@ EXPECTED_ROUTES = {
 }
 
 
-def test_endpoint_names_urls_and_methods_are_unchanged():
+def test_endpoint_names_urls_and_methods_preserve_existing_routes_with_history_delete():
     actual = {(rule.rule, rule.endpoint, tuple(sorted(rule.methods - {"HEAD", "OPTIONS"})))
               for rule in app.url_map.iter_rules()}
     assert actual == EXPECTED_ROUTES

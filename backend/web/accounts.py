@@ -1,5 +1,6 @@
 """处理注册、本地登录、Home 和 logout；数据库操作保持在 Web 层。"""
 
+import hmac
 import re
 import secrets
 
@@ -8,10 +9,20 @@ from mysql.connector import Error, IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.utils.email import is_valid_email
-from backend.report_store import SavedReportInvalid, count_records, get_saved_report, list_records
+from backend.report_store import (
+    SavedReportInvalid, count_records, delete_record, get_saved_report, list_records,
+)
 
 
 HISTORY_PAGE_SIZE = 10  # 与 History 的有界 SQL 查询及页码导航共用。
+
+
+def _history_delete_token():
+    """Home 与 History 共用此 Session token，POST 时再做恒定时间比较。"""
+
+    if "history_delete_csrf" not in session:
+        session["history_delete_csrf"] = secrets.token_urlsafe(32)
+    return session["history_delete_csrf"]
 
 
 def handle_register(get_connection):
@@ -262,7 +273,9 @@ def handle_home(get_connection):
                                    type(error).__name__, getattr(error, "errno", None))
         return "Recent checks are temporarily unavailable. Please try again.", 503
     return render_template("home_placeholder.html", username=student[0],
-                           upload_csrf=session["upload_csrf"], recent_records=recent_records)
+                           upload_csrf=session["upload_csrf"],
+                           history_delete_csrf=_history_delete_token(),
+                           recent_records=recent_records)
 
 
 def _account_for_page(get_connection):
@@ -343,9 +356,49 @@ def handle_history(get_connection):
     page_start = max(1, page_end - 4)
     response = make_response(render_template(
         "history.html", username=student[1], records=records, page=page,
-        total_pages=total_pages, page_numbers=range(page_start, page_end + 1)))
+        total_pages=total_pages, page_numbers=range(page_start, page_end + 1),
+        history_delete_csrf=_history_delete_token()))
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def handle_delete_history(get_connection, check_id):
+    """认证及 CSRF 通过后，只删除当前账户拥有的这一份检查记录。"""
+
+    student, response = _account_for_page(get_connection)
+    if response is not None:
+        return response
+    expected = session.get("history_delete_csrf", "")
+    received = request.form.get("csrf_token", "")
+    if not expected or not hmac.compare_digest(received, expected):
+        abort(403)
+    source = request.form.get("source")
+    page = max(1, request.form.get("page", 1, type=int))
+
+    def destination():
+        if source == "home":
+            return url_for("student_home")
+        return url_for("student_history", page=page)
+
+    try:
+        deleted = delete_record(get_connection, student[0], check_id)
+    except (Error, ValueError, RuntimeError) as error:
+        current_app.logger.warning("History deletion failed: %s (errno=%s)",
+                                   type(error).__name__, getattr(error, "errno", None))
+        flash("Could not delete this checking record. Please try again.", "history_error")
+        return redirect(destination(), code=303)
+    if not deleted:
+        abort(404)
+    flash("Checking record deleted.", "history_success")
+    if source == "home":
+        return redirect(url_for("student_home"), code=303)
+    try:
+        remaining = count_records(get_connection, student[0])
+        last_page = max(1, (remaining + HISTORY_PAGE_SIZE - 1) // HISTORY_PAGE_SIZE)
+    except (Error, ValueError):
+        # 删除已 commit；若 count 暂时失败，跳回第一页避免指向空的末页。
+        last_page = 1
+    return redirect(url_for("student_history", page=min(page, last_page)), code=303)
 
 
 def handle_saved_report(get_connection, check_id):

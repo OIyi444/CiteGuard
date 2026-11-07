@@ -9,19 +9,23 @@
         <p class="report-save-status" id="report-save-status" role="status" hidden></p>
         <section class="report-panel" id="report-panel" aria-label="Checking results" hidden>
             <div class="report-overview">
-                <span class="report-file-icon" id="report-file-icon" aria-hidden="true"></span>
-                <div class="report-document-name">
-                    <strong id="report-document"></strong>
-                    <span id="report-meta"></span>
+                <div class="report-overview-document">
+                    <span class="report-file-icon" id="report-file-icon" aria-hidden="true"></span>
+                    <div class="report-document-name">
+                        <strong id="report-document"></strong>
+                        <span id="report-meta"></span>
+                    </div>
                 </div>
                 <div class="report-overview-field"><span>Citation Style</span><strong id="report-style"></strong></div>
                 <div class="report-overview-field"><span>Checked on</span><strong id="report-checked"></strong></div>
             </div>
-            <div class="report-summary-heading">
-                <h2>Summary of Results</h2>
-                <span id="report-total"></span>
-            </div>
-            <div class="report-counts" id="report-counts"></div>
+            <section class="report-summary-section" aria-label="Summary of results">
+                <div class="report-summary-heading">
+                    <h2><svg viewBox="0 0 22 22" width="21" height="21" fill="none" aria-hidden="true"><path d="M4 18v-7M11 18V4M18 18V8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>Summary of Results</h2>
+                    <span id="report-total"></span>
+                </div>
+                <div class="report-counts" id="report-counts"></div>
+            </section>
             <p class="report-processing" id="report-status"></p>
             <section class="report-notice" id="report-notice" aria-label="Processing limitations" hidden>
                 <p id="report-processing-help"></p>
@@ -30,17 +34,11 @@
             <div class="report-content">
                 <section class="report-finding-list" id="report-finding-list" aria-labelledby="report-findings-title">
                     <h2 id="report-findings-title">Detailed Findings</h2>
+                    <p class="report-list-hint">Select a finding to compare the evidence and read a short explanation.</p>
                     <div class="finding-columns" aria-hidden="true"><span>Location</span><span>Finding</span><span>Review State</span></div>
                     <ol id="report-findings"></ol>
                 </section>
                 <aside class="report-detail" id="report-detail" aria-label="Selected finding details" aria-live="polite"></aside>
             </div>
-            <details class="report-secondary">
-                <summary>Matching and Crossref results</summary>
-                <div class="report-secondary-grid">
-                    <div><h3>Citation matching</h3><ul id="report-matching"></ul></div>
-                    <div><h3>Crossref verification</h3><ul id="report-crossref"></ul></div>
-                </div>
-            </details>
         </section>
     </main>

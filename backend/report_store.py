@@ -122,6 +122,42 @@ def count_records(get_connection, student_id: int) -> int:
         _close(connection, cursor)
 
 
+def delete_record(get_connection, student_id: int, check_id: int) -> bool:
+    """只删除该账户的一个 CheckingRecord 和其 CheckingReport；不存在时返回 False。"""
+
+    connection = get_connection()
+    cursor = None
+    try:
+        connection.start_transaction()
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT check_id FROM CheckingRecord "
+            "WHERE check_id = %s AND student_id = %s FOR UPDATE",
+            (check_id, student_id),
+        )
+        if cursor.fetchone() is None:
+            connection.rollback()
+            return False
+        # 实际 MySQL 外键没有 ON DELETE CASCADE；先删 child，事务失败时一起 rollback。
+        cursor.execute("DELETE FROM CheckingReport WHERE check_id = %s", (check_id,))
+        cursor.execute(
+            "DELETE FROM CheckingRecord WHERE check_id = %s AND student_id = %s",
+            (check_id, student_id),
+        )
+        if cursor.rowcount != 1:
+            raise RuntimeError("CheckingRecord changed during deletion")
+        connection.commit()
+        return True
+    except Exception:
+        try:
+            connection.rollback()
+        except Error:
+            pass
+        raise
+    finally:
+        _close(connection, cursor)
+
+
 def _nonnegative(value):
     return type(value) is int and value >= 0
 

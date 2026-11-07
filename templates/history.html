@@ -6,6 +6,7 @@
     <title>CiteGuard — History</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
     <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/history_delete.js') }}" defer></script>
 </head>
 <body>
     {% include '_app_header.html' %}
@@ -14,8 +15,11 @@
         <p class="page-subtitle">Review your previous document checks and reopen their reports.</p>
         <section class="history-card" aria-labelledby="history-list-title">
             <h2 id="history-list-title">Previous checks</h2>
+            {% for category, message in get_flashed_messages(with_categories=true, category_filter=['history_success', 'history_error']) %}
+            <p class="history-feedback {{ category }}" role="status">{{ message }}</p>
+            {% endfor %}
             <div class="table-scroll">
-                <table>
+                <table class="checks-table">
                     <thead><tr>
                         <th scope="col">Document</th>
                         <th scope="col">Citation Style</th>
@@ -25,10 +29,15 @@
                     <tbody>
                     {% for record in records %}
                     <tr>
-                        <td>{{ record.document_name }}</td>
+                        <td class="record-name">{{ record.document_name }}</td>
                         <td>{{ record.citation_style }}</td>
                         <td>{{ record.checked_at.strftime('%d %b %Y, %H:%M UTC') }}</td>
-                        <td><a href="{{ url_for('saved_report', check_id=record.check_id) }}">View Report</a></td>
+                        <td><div class="record-actions">
+                            <a class="report-link" href="{{ url_for('saved_report', check_id=record.check_id) }}">View Report</a>
+                            <button class="delete-record-button" type="button" data-delete-url="{{ url_for('delete_history_record', check_id=record.check_id) }}" data-filename="{{ record.document_name }}" aria-label="Delete checking record for {{ record.document_name }}">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6"/></svg>
+                            </button>
+                        </div></td>
                     </tr>
                     {% else %}
                     <tr><td class="empty-history" colspan="4">
@@ -50,6 +59,8 @@
             {% endif %}
         </section>
     </main>
+    {% set delete_source = 'history' %}
+    {% include '_delete_history_dialog.html' %}
     {% include '_logout_dialog.html' %}
 </body>
 </html>

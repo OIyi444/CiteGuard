@@ -1,0 +1,16 @@
+<dialog class="delete-dialog" id="delete-history-dialog"
+        aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+    <h2 id="delete-dialog-title">Delete Checking Record?</h2>
+    <p id="delete-dialog-description">Are you sure you want to delete the checking record for
+        "<strong id="delete-document-name"></strong>"?</p>
+    <p>This action cannot be undone.</p>
+    <form id="delete-history-form" method="post">
+        <input type="hidden" name="csrf_token" value="{{ history_delete_csrf }}">
+        <input type="hidden" name="source" value="{{ delete_source }}">
+        <input type="hidden" name="page" value="{{ page|default(1) }}">
+        <div class="delete-actions">
+            <button class="delete-cancel" id="delete-cancel" type="button">Cancel</button>
+            <button class="delete-confirm" type="submit">Delete</button>
+        </div>
+    </form>
+</dialog>

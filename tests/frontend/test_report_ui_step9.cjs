@@ -34,7 +34,7 @@ function loadHomeScript() {
     const ids = ["document", "dropzone", "formats-message", "selection-message", "selected-file",
         "upload-error", "citation-style", "upload-feedback", "check-button", "upload-csrf",
         "report-panel", "report-view", "home-main", "report-document", "report-status",
-        "report-counts", "report-matching", "report-crossref", "report-findings",
+        "report-counts", "report-findings",
         "report-finding-list", "report-detail", "report-back", "report-title", "report-meta",
         "report-style", "report-checked", "report-file-icon", "report-total",
         "report-save-status", "report-notice", "report-processing-help", "report-diagnostics"];
@@ -113,6 +113,16 @@ test("DOCX paragraph display starts at one while PDF page stays unchanged", () =
         "page 4");
 });
 
+test("Finding titles are readable while rule IDs stay in the detail panel", () => {
+    const {elements, context} = loadHomeScript();
+    context.sampleReport = {...report, findings: [{...report.findings[0],
+        issue_type: "IEEE_GROUPED_NUMBERS", rule_id: "IEEE-CIT-03"}]};
+    vm.runInContext("renderReport(sampleReport)", context);
+    assert.match(elements["report-findings"].textContent, /IEEE Grouped Numbers/);
+    assert.doesNotMatch(elements["report-findings"].textContent, /IEEE-CIT-03/);
+    assert.match(elements["report-detail"].textContent, /IEEE-CIT-03/);
+});
+
 test("Repeated findings show distinct original excerpts and concise page labels", () => {
     const {elements, context, created} = loadHomeScript();
     context.sampleReport = {...report, findings: [
@@ -145,23 +155,20 @@ test("PARTIAL processing explains skipped content and keeps diagnostics visible"
     assert.match(elements["report-processing-help"].textContent, /not confirmed errors/i);
 });
 
-test("Crossref statuses distinguish request limit, API failure and no record", () => {
+test("Report keeps backend matching and Crossref data without a redundant results list", () => {
     const {elements, context} = loadHomeScript();
     context.sampleReport = {...report, verification: [
-        {reference_id: "ref1", status: "API_UNAVAILABLE", reason: "crossref_request_budget_exhausted"},
-        {reference_id: "ref2", status: "API_UNAVAILABLE", reason: "crossref_unavailable"},
-        {reference_id: "ref3", status: "NOT_FOUND", reason: "crossref_record_not_found"},
-        {reference_id: "ref4", status: "INSUFFICIENT_EVIDENCE", reason: "search_requires_title_author_year_and_journal"},
-        {reference_id: "ref5", status: "INELIGIBLE", reason: "not_a_supported_journal_article"},
+        {reference_id: "ref1", status: "NOT_FOUND", reason: "crossref_record_not_found"},
     ]};
     vm.runInContext("renderReport(sampleReport)", context);
-    const lines = elements["report-crossref"].children.map(item => item.textContent);
-    assert.match(lines[0], /request limit/i);
-    assert.match(lines[1], /Crossref service/i);
-    assert.match(lines[2], /no matching Crossref record/i);
-    assert.match(lines[3], /not enough reliable/i);
-    assert.match(lines[4], /not eligible/i);
-    for (const line of lines) assert.match(line, /not a confirmed reference error/i);
+    assert.equal(elements["report-counts"].children.length, 3);
+    assert.match(elements["report-counts"].textContent, /≡/);
+    assert.match(elements["report-counts"].textContent, /↗/);
+    assert.match(elements["report-counts"].textContent, /Tt/);
+    assert.equal(elements["report-matching"], undefined);
+    assert.equal(elements["report-crossref"], undefined);
+    assert.equal(context.sampleReport.matching[0].citation_id, "cit000001");
+    assert.equal(context.sampleReport.verification[0].status, "NOT_FOUND");
 });
 
 test("A saved check opens the protected Report page so Home can reload Recent Checks", async () => {
@@ -266,7 +273,7 @@ test("Empty PARTIAL report does not claim that citation problems are absent", ()
     assert.match(elements["report-status"].textContent, /PARTIAL/);
     assert.match(elements["report-findings"].textContent, /available evidence/);
     assert.doesNotMatch(elements["report-findings"].textContent, /no citation problems/i);
-    assert.equal(elements["report-crossref"].textContent, "Crossref was not requested.");
+    assert.equal(elements["report-crossref"], undefined);
 });
 
 test("Unsupported and oversized files stay on Home without a request", async () => {

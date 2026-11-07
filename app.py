@@ -186,6 +186,11 @@ def student_history():
     return account_routes.handle_history(get_connection)
 
 
+@app.post("/history/<int:check_id>/delete")
+def delete_history_record(check_id):
+    return account_routes.handle_delete_history(get_connection, check_id)
+
+
 @app.get("/report/<int:check_id>")
 def saved_report(check_id):
     return account_routes.handle_saved_report(get_connection, check_id)

@@ -15,8 +15,6 @@ const reportNotice = document.getElementById("report-notice");
 const reportProcessingHelp = document.getElementById("report-processing-help");
 const reportDiagnostics = document.getElementById("report-diagnostics");
 const reportCounts = document.getElementById("report-counts");
-const reportMatching = document.getElementById("report-matching");
-const reportCrossref = document.getElementById("report-crossref");
 const reportFindings = document.getElementById("report-findings");
 const reportDetail = document.getElementById("report-detail");
 function sourceLocation(source) {
@@ -29,27 +27,6 @@ function sourceLocations(sources) {
     return [...new Set(sources.map(sourceLocation))].join(", ") || "location unavailable";
 }
 
-function crossrefExplanation(verification) {
-    // API 未验证、没有搜到记录、以及本轮请求上限，是不同的原因；都不是已确认的文献错误。
-    if (verification.status === "API_UNAVAILABLE") {
-        if (verification.reason === "crossref_request_budget_exhausted") {
-            return "Crossref request limit reached for this check; not a confirmed reference error.";
-        }
-        if (verification.reason === "crossref_rate_limited") {
-            return "Crossref rate limited this check; not a confirmed reference error.";
-        }
-        return "Crossref service was unavailable; not a confirmed reference error.";
-    }
-    return {
-        NOT_FOUND: "No matching Crossref record was found; not a confirmed reference error.",
-        INSUFFICIENT_EVIDENCE: "Not enough reliable metadata for Crossref; not a confirmed reference error.",
-        INELIGIBLE: "Not eligible for supported journal verification; not a confirmed reference error.",
-        AMBIGUOUS: "Multiple possible Crossref records; manual review is required.",
-        POSSIBLE_MISMATCH: "Some metadata may differ; compare the source before changing the reference.",
-        CONSISTENT: "Available metadata agrees with the Crossref record.",
-    }[verification.status] || verification.status;
-}
-
 function findingLabel(finding) {
     const labels = {
         CROSSREF_NOT_FOUND: "Crossref record not found",
@@ -58,7 +35,9 @@ function findingLabel(finding) {
         CROSSREF_POSSIBLE_MISMATCH: "Possible Crossref difference",
         CITATION_REFERENCE_UNCERTAIN: "Possible citation–reference match",
     };
-    return labels[finding.issue_type] || finding.issue_type.replaceAll("_", " ").toLowerCase();
+    return labels[finding.issue_type] || finding.issue_type.split("_").map(word =>
+        word === "IEEE" || word === "APA" ? word :
+            word.charAt(0) + word.slice(1).toLowerCase()).join(" ");
 }
 
 function findingState(state) {
@@ -68,6 +47,11 @@ function findingState(state) {
 
 function renderFindingDetail(finding) {
     reportDetail.replaceChildren();
+    const panelHeading = document.createElement("div");
+    panelHeading.className = "report-detail-heading";
+    panelHeading.textContent = "Finding details";
+    const body = document.createElement("div");
+    body.className = "report-detail-body";
     const category = document.createElement("p");
     category.className = "finding-category";
     category.textContent = `${finding.objective} · ${finding.objective === "O1" ? "Citation–Reference consistency" :
@@ -78,14 +62,15 @@ function renderFindingDetail(finding) {
     state.className = `finding-state state-${finding.state.toLowerCase()}`;
     state.textContent = findingState(finding.state);
     const location = document.createElement("p");
+    location.className = "report-detail-location";
     location.textContent = `Source: ${sourceLocations(finding.source_locations)}`;
     const explanation = document.createElement("p");
     explanation.textContent = finding.explanation;
-    reportDetail.append(category, title, state, location);
+    body.append(category, title, state, location);
     if (finding.rule_id) {
         const rule = document.createElement("p");
         rule.textContent = `Rule: ${finding.rule_id}`;
-        reportDetail.append(rule);
+        body.append(rule);
     }
     if (finding.excerpt) {
         const evidenceLabel = document.createElement("h3");
@@ -94,15 +79,18 @@ function renderFindingDetail(finding) {
         const excerpt = document.createElement("blockquote");
         // 学生原文只能作为 textContent，绝不能当 HTML 插入。
         excerpt.textContent = finding.excerpt;
-        reportDetail.append(evidenceLabel, excerpt);
+        body.append(evidenceLabel, excerpt);
     }
+    const explanationCard = document.createElement("div");
+    explanationCard.className = "report-explanation";
     const explanationLabel = document.createElement("h3");
     explanationLabel.textContent = "Short explanation";
-    reportDetail.append(explanationLabel, explanation);
+    explanationCard.append(explanationLabel, explanation);
+    body.append(explanationCard);
     if (finding.review_action) {
         const action = document.createElement("p");
         action.textContent = `Next step: ${finding.review_action}`;
-        reportDetail.append(action);
+        body.append(action);
     }
     if (finding.citation_ids.length || finding.reference_ids.length || finding.evidence.length) {
         const technical = document.createElement("details");
@@ -112,8 +100,9 @@ function renderFindingDetail(finding) {
         values.textContent = [...finding.citation_ids, ...finding.reference_ids,
             ...finding.evidence].join(", ");
         technical.append(summary, values);
-        reportDetail.append(technical);
+        body.append(technical);
     }
+    reportDetail.append(panelHeading, body);
 }
 
 function renderReport(report, saveMessage = "", saved = true) {
@@ -126,6 +115,8 @@ function renderReport(report, saveMessage = "", saved = true) {
     reportStyle.textContent = report.document.citation_style;
     reportChecked.textContent = report.document.checked_at.slice(0, 10);
     reportFileIcon.textContent = report.document.document_type;
+    reportFileIcon.className = "report-file-icon file-" +
+        report.document.document_type.toLowerCase();
     reportStatus.textContent = `Processing: ${report.document.processing_status}; References: ${report.document.reference_region_status}`;
     const diagnostics = report.diagnostics || [];
     const partial = report.document.processing_status === "PARTIAL";
@@ -142,13 +133,22 @@ function renderReport(report, saveMessage = "", saved = true) {
         reportDiagnostics.append(item);
     }
     reportDiagnostics.hidden = !diagnostics.length;
-    reportTotal.textContent = `${report.summary.confirmed_issues} confirmed · ${report.summary.review_required_findings} review required · ${report.summary.unverified_items} could not verify`;
+    reportTotal.textContent = report.findings.length + " findings · " +
+        report.summary.confirmed_issues + " confirmed · " +
+        report.summary.review_required_findings + " review required · " +
+        report.summary.unverified_items + " could not verify";
     reportCounts.replaceChildren();
     for (const [objective, label] of [["O1", "Citation–Reference consistency"],
                                       ["O2", "Matching and verification"],
                                       ["O3", "Textual rules"]]) {
         const row = report.summary.by_objective[objective];
         const card = document.createElement("div");
+        const icon = document.createElement("span");
+        icon.className = "report-summary-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = {O1: "≡", O2: "↗", O3: "Tt"}[objective];
+        const content = document.createElement("span");
+        content.className = "report-summary-content";
         card.className = `report-summary-card report-${objective.toLowerCase()}`;
         const count = document.createElement("strong");
         count.textContent = String(row.confirmed + row.review_required + row.unverified);
@@ -156,7 +156,8 @@ function renderReport(report, saveMessage = "", saved = true) {
         heading.textContent = `${objective} · ${label}`;
         const detail = document.createElement("small");
         detail.textContent = `${row.confirmed} confirmed · ${row.review_required} review · ${row.unverified} unverified`;
-        card.append(count, heading, detail);
+        content.append(count, heading, detail);
+        card.append(icon, content);
         reportCounts.append(card);
     }
     reportFindings.replaceChildren();
@@ -173,13 +174,17 @@ function renderReport(report, saveMessage = "", saved = true) {
         location.title = location.textContent;
         const label = document.createElement("span");
         label.className = "finding-label";
-        label.textContent = `${findingLabel(finding)}${finding.rule_id ? ` · ${finding.rule_id}` : ""}`;
+        label.textContent = findingLabel(finding);
         if (finding.excerpt) {
             const excerpt = document.createElement("small");
             excerpt.className = "finding-excerpt";
             excerpt.textContent = finding.excerpt;
             label.append(excerpt);
         }
+        const dot = document.createElement("span");
+        dot.className = "finding-dot finding-" + finding.objective.toLowerCase();
+        dot.setAttribute("aria-hidden", "true");
+        label.append(dot);
         const state = document.createElement("span");
         state.className = `finding-state state-${finding.state.toLowerCase()}`;
         state.textContent = findingState(finding.state);
@@ -202,40 +207,6 @@ function renderReport(report, saveMessage = "", saved = true) {
         reportFindings.append(empty);
         reportDetail.textContent = "No finding to review.";
     }
-    reportMatching.replaceChildren();
-    for (const decision of report.matching) {
-        const item = document.createElement("li");
-        const description = document.createElement("span");
-        const status = {DIRECT: "Matched to a reference", PROBABLE: "Possible reference match",
-            AMBIGUOUS: "Multiple possible references", UNRESOLVED: "Could not confirm a match",
-            UNMATCHED: "No matching reference found"}[decision.status] || "Match needs review";
-        description.textContent = `Citation at ${sourceLocations(decision.source_locations || [])}: ${status}.`;
-        const technical = document.createElement("details");
-        const summary = document.createElement("summary");
-        summary.textContent = "Technical evidence";
-        const values = document.createElement("p");
-        values.textContent = [decision.citation_id, ...decision.candidate_reference_ids,
-            decision.reason].filter(Boolean).join(" · ");
-        technical.append(summary, values);
-        item.append(description, technical);
-        reportMatching.append(item);
-    }
-    if (!report.matching.length) reportMatching.textContent = "No citation matches to show.";
-    reportCrossref.replaceChildren();
-    for (const verification of report.verification) {
-        const item = document.createElement("li");
-        item.textContent = crossrefExplanation(verification);
-        const technical = document.createElement("details");
-        const summary = document.createElement("summary");
-        summary.textContent = "Reference ID";
-        const value = document.createElement("span");
-        value.textContent = verification.reference_id;
-        technical.append(summary, value);
-        item.append(technical);
-        reportCrossref.append(item);
-    }
-    if (!report.verification.length) reportCrossref.textContent = report.crossref_requested ?
-        "No eligible journal references to verify." : "Crossref was not requested.";
     reportPanel.hidden = false;
     if (homeMain) homeMain.hidden = true;
     reportView.hidden = false;
