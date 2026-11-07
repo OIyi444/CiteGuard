@@ -164,6 +164,40 @@ test("Crossref statuses distinguish request limit, API failure and no record", (
     for (const line of lines) assert.match(line, /not a confirmed reference error/i);
 });
 
+test("A saved check opens the protected Report page so Home can reload Recent Checks", async () => {
+    const {elements, context} = loadHomeScript();
+    context.sampleFile = {name: "paper.pdf", size: 120};
+    vm.runInContext("chooseFile(sampleFile)", context);
+    elements["citation-style"].value = "ieee";
+    let destination;
+    context.window.location.assign = url => { destination = url; };
+    context.fetch = async () => ({ok: true, status: 200, json: async () =>
+        ({report, saved: true, check_id: 42, message: "Checking complete and report saved."})});
+    await elements["check-button"].listeners.click();
+    assert.equal(destination, "/report/42?from=home");
+});
+
+test("Long Crossref text keeps a visible unverified state and changes the detail card", () => {
+    const {elements, context} = loadHomeScript();
+    context.sampleReport = {...report, findings: [
+        report.findings[0],
+        {...report.findings[1], issue_type: "CROSSREF_NOT_FOUND", state: "UNVERIFIED",
+            citation_ids: [], reference_ids: ["ref000001"],
+            excerpt: "Long journal reference " + "A".repeat(300) + " https://doi.org/10.1000/very-long-id",
+            explanation: "Crossref did not return a matching record."},
+    ]};
+    vm.runInContext("renderReport(sampleReport)", context);
+    const second = elements["report-findings"].children[1].children[0];
+    assert.match(second.textContent, /Could not verify/);
+    assert.equal(second.children[2].className, "finding-state state-unverified");
+    second.click();
+    assert.match(elements["report-detail"].textContent, /Crossref record not found/);
+    assert.match(elements["report-detail"].textContent, /Reference-list text/);
+    assert.match(elements["report-detail"].textContent, /not return a matching record/);
+    assert.equal(second["aria-pressed"], "true");
+    assert.equal(elements["report-findings"].children[0].children[0]["aria-pressed"], "false");
+});
+
 test("Check submits the selected file, style and CSRF token, then shows the report", async () => {
     const {elements, context} = loadHomeScript();
     const selected = {name: "paper.docx", size: 120};

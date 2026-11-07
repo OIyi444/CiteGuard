@@ -51,7 +51,14 @@ function crossrefExplanation(verification) {
 }
 
 function findingLabel(finding) {
-    return finding.issue_type.replaceAll("_", " ").toLowerCase();
+    const labels = {
+        CROSSREF_NOT_FOUND: "Crossref record not found",
+        CROSSREF_API_UNAVAILABLE: "Crossref unavailable",
+        CROSSREF_INSUFFICIENT_EVIDENCE: "Crossref could not verify",
+        CROSSREF_POSSIBLE_MISMATCH: "Possible Crossref difference",
+        CITATION_REFERENCE_UNCERTAIN: "Possible citation–reference match",
+    };
+    return labels[finding.issue_type] || finding.issue_type.replaceAll("_", " ").toLowerCase();
 }
 
 function findingState(state) {
@@ -63,40 +70,49 @@ function renderFindingDetail(finding) {
     reportDetail.replaceChildren();
     const category = document.createElement("p");
     category.className = "finding-category";
-    category.textContent = `${finding.objective} · ${findingState(finding.state)}`;
+    category.textContent = `${finding.objective} · ${finding.objective === "O1" ? "Citation–Reference consistency" :
+        finding.objective === "O2" ? "Matching and verification" : "Textual rules"}`;
     const title = document.createElement("h2");
     title.textContent = findingLabel(finding);
+    const state = document.createElement("span");
+    state.className = `finding-state state-${finding.state.toLowerCase()}`;
+    state.textContent = findingState(finding.state);
+    const location = document.createElement("p");
+    location.textContent = `Source: ${sourceLocations(finding.source_locations)}`;
     const explanation = document.createElement("p");
     explanation.textContent = finding.explanation;
-    reportDetail.append(category, title, explanation);
+    reportDetail.append(category, title, state, location);
     if (finding.rule_id) {
         const rule = document.createElement("p");
         rule.textContent = `Rule: ${finding.rule_id}`;
         reportDetail.append(rule);
     }
     if (finding.excerpt) {
+        const evidenceLabel = document.createElement("h3");
+        evidenceLabel.textContent = finding.citation_ids.length ? "In-text citation" :
+            finding.reference_ids.length ? "Reference-list text" : "Original text";
         const excerpt = document.createElement("blockquote");
         // 学生原文只能作为 textContent，绝不能当 HTML 插入。
         excerpt.textContent = finding.excerpt;
-        reportDetail.append(excerpt);
+        reportDetail.append(evidenceLabel, excerpt);
     }
-    const location = document.createElement("p");
-    location.textContent = `Source: ${sourceLocations(finding.source_locations)}`;
-    reportDetail.append(location);
-    if (finding.citation_ids.length || finding.reference_ids.length) {
-        const related = document.createElement("p");
-        related.textContent = `Related: ${[...finding.citation_ids, ...finding.reference_ids].join(", ")}`;
-        reportDetail.append(related);
-    }
-    if (finding.evidence.length) {
-        const evidence = document.createElement("p");
-        evidence.textContent = `Evidence: ${finding.evidence.join(", ")}`;
-        reportDetail.append(evidence);
-    }
+    const explanationLabel = document.createElement("h3");
+    explanationLabel.textContent = "Short explanation";
+    reportDetail.append(explanationLabel, explanation);
     if (finding.review_action) {
         const action = document.createElement("p");
         action.textContent = `Next step: ${finding.review_action}`;
         reportDetail.append(action);
+    }
+    if (finding.citation_ids.length || finding.reference_ids.length || finding.evidence.length) {
+        const technical = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "Technical evidence";
+        const values = document.createElement("p");
+        values.textContent = [...finding.citation_ids, ...finding.reference_ids,
+            ...finding.evidence].join(", ");
+        technical.append(summary, values);
+        reportDetail.append(technical);
     }
 }
 
@@ -152,8 +168,11 @@ function renderReport(report, saveMessage = "", saved = true) {
         button.className = "finding-select";
         button.setAttribute("aria-pressed", "false");
         const location = document.createElement("span");
+        location.className = "finding-location";
         location.textContent = sourceLocations(finding.source_locations);
+        location.title = location.textContent;
         const label = document.createElement("span");
+        label.className = "finding-label";
         label.textContent = `${findingLabel(finding)}${finding.rule_id ? ` · ${finding.rule_id}` : ""}`;
         if (finding.excerpt) {
             const excerpt = document.createElement("small");
@@ -186,14 +205,33 @@ function renderReport(report, saveMessage = "", saved = true) {
     reportMatching.replaceChildren();
     for (const decision of report.matching) {
         const item = document.createElement("li");
-        item.textContent = `${decision.citation_id}: ${decision.status}${decision.candidate_reference_ids.length ? ` · ${decision.candidate_reference_ids.join(", ")}` : ""}${decision.reason ? ` · ${decision.reason}` : ""}`;
+        const description = document.createElement("span");
+        const status = {DIRECT: "Matched to a reference", PROBABLE: "Possible reference match",
+            AMBIGUOUS: "Multiple possible references", UNRESOLVED: "Could not confirm a match",
+            UNMATCHED: "No matching reference found"}[decision.status] || "Match needs review";
+        description.textContent = `Citation at ${sourceLocations(decision.source_locations || [])}: ${status}.`;
+        const technical = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "Technical evidence";
+        const values = document.createElement("p");
+        values.textContent = [decision.citation_id, ...decision.candidate_reference_ids,
+            decision.reason].filter(Boolean).join(" · ");
+        technical.append(summary, values);
+        item.append(description, technical);
         reportMatching.append(item);
     }
     if (!report.matching.length) reportMatching.textContent = "No citation matches to show.";
     reportCrossref.replaceChildren();
     for (const verification of report.verification) {
         const item = document.createElement("li");
-        item.textContent = `${verification.reference_id}: ${crossrefExplanation(verification)}`;
+        item.textContent = crossrefExplanation(verification);
+        const technical = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "Reference ID";
+        const value = document.createElement("span");
+        value.textContent = verification.reference_id;
+        technical.append(summary, value);
+        item.append(technical);
         reportCrossref.append(item);
     }
     if (!report.verification.length) reportCrossref.textContent = report.crossref_requested ?

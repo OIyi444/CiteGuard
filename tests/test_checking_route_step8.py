@@ -154,7 +154,8 @@ def test_home_exposes_current_report_panel_without_history_persistence(client):
     _sign_in(client)
     connection = Mock()
     connection.cursor.return_value.fetchone.return_value = ("Alice",)
-    with patch("app.get_connection", return_value=connection):
+    with patch("app.get_connection", return_value=connection), patch(
+            "backend.web.accounts.list_records", return_value=[]):
         response = client.get("/home")
     html = response.get_data(as_text=True)
     assert response.status_code == 200

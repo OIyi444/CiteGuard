@@ -120,6 +120,10 @@ checkButton.addEventListener("click", async () => {
                 window.location.assign("/login");
                 return;
             }
+            if (response.ok && result.saved === true && Number.isInteger(result.check_id)) {
+                window.location.assign(`/report/${result.check_id}?from=home`);
+                return;
+            }
             if (response.ok && result.report) {
                 renderReport(result.report, result.message, result.saved !== false);
             } else {

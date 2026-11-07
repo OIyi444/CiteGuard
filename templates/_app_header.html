@@ -7,17 +7,8 @@
             <span>CiteGuard</span>
         </a>
         <div class="account">
-            <details class="account-menu">
-                <summary aria-label="Account menu">
-                    <span class="avatar" aria-hidden="true">{{ username[0]|upper }}</span>
-                    <span class="username">{{ username }}</span>
-                </summary>
-                <div class="account-menu-links">
-                    <a href="{{ url_for('student_home') }}">Home</a>
-                    <a href="{{ url_for('student_profile') }}">Profile</a>
-                    <a href="{{ url_for('student_history') }}">History</a>
-                </div>
-            </details>
+            <a class="avatar profile-link" href="{{ url_for('student_profile') }}" aria-label="Profile">{{ username[0]|upper }}</a>
+            <a class="username profile-link" href="{{ url_for('student_profile') }}">{{ username }}</a>
             <form id="logout-form" method="post" action="{{ url_for('logout') }}">
                 <button class="logout-button" type="submit">Logout</button>
             </form>

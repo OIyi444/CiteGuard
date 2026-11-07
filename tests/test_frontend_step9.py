@@ -52,7 +52,7 @@ def test_profile_shows_only_real_read_only_account_fields(client):
     assert "Save Changes" not in html and "Edit Profile" not in html
     assert "password_hash" not in html
     assert "Example 01" not in html
-    assert 'href="/home"' in html and 'href="/history"' in html
+    assert 'href="/home"' in html and html.count('href="/profile"') == 2
     sql, values = connection.cursor.return_value.execute.call_args.args
     assert "StudentAccount" in sql and "password_hash" not in sql
     assert values == (7,)
@@ -96,7 +96,8 @@ def test_account_pages_hide_database_error_details(client, path):
 def test_home_links_to_protected_pages_and_has_report_view(client):
     sign_in(client)
     connection = account_connection(("Alice",))
-    with patch("app.get_connection", return_value=connection):
+    with patch("app.get_connection", return_value=connection), patch(
+            "backend.web.accounts.list_records", return_value=[]):
         response = client.get("/home")
     html = response.get_data(as_text=True)
     assert response.status_code == 200
@@ -105,6 +106,6 @@ def test_home_links_to_protected_pages_and_has_report_view(client):
     assert 'id="report-finding-list"' in html
     assert 'id="report-detail"' in html
     assert 'data-upload-url="/check"' in html
-    assert "Saved Checks" in html
-    assert "Open History" in html
-    assert "No checks yet" not in html and "coming soon" not in html
+    assert "Recent Checks" in html
+    assert "View All" in html
+    assert "No saved checks yet" in html and "coming soon" not in html

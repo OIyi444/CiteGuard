@@ -221,13 +221,15 @@ class GoogleAuthTests(unittest.TestCase):
         with self.client.session_transaction() as saved:
             self.assertTrue(saved.permanent)
             self.assertIn("student_id", saved)
-        self.assertEqual(self.client.get("/home").status_code, 200)
+        with patch("backend.web.accounts.list_records", return_value=[]):
+            self.assertEqual(self.client.get("/home").status_code, 200)
 
         reopened = app.test_client()
         reopened.set_cookie("session", cookie["session"].value)
         self.assertEqual(reopened.get("/login").location, "/home")
-        self.assertEqual(reopened.get("/home").status_code, 200)
-        self.assertNotIn("Set-Cookie", reopened.get("/home").headers)
+        with patch("backend.web.accounts.list_records", return_value=[]):
+            self.assertEqual(reopened.get("/home").status_code, 200)
+            self.assertNotIn("Set-Cookie", reopened.get("/home").headers)
 
         logout = reopened.post("/logout")
         self.assertEqual(logout.location, "/login")

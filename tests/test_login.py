@@ -72,7 +72,8 @@ class LoginTests(unittest.TestCase):
 
         home_connection = Mock()
         home_connection.cursor.return_value.fetchone.return_value = ("student_01",)
-        with patch("app.get_connection", return_value=home_connection):
+        with patch("app.get_connection", return_value=home_connection), patch(
+                "backend.web.accounts.list_records", return_value=[]):
             home = self.client.get("/home")
         self.assertEqual(home.status_code, 200)
         self.assertIn("Home page", home.get_data(as_text=True))
@@ -154,7 +155,8 @@ class LoginTests(unittest.TestCase):
         restarted.set_cookie("session", cookie["session"].value)
         home_connection = Mock()
         home_connection.cursor.return_value.fetchone.return_value = ("student_01",)
-        with patch("app.get_connection", return_value=home_connection):
+        with patch("app.get_connection", return_value=home_connection), patch(
+                "backend.web.accounts.list_records", return_value=[]):
             self.assertEqual(restarted.get("/home").status_code, 200)
             self.assertNotIn("Set-Cookie", restarted.get("/home").headers)
 

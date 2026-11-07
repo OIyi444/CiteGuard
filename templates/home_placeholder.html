@@ -49,8 +49,8 @@
 
         <section class="recent-check" aria-labelledby="recent-title">
             <div class="recent-heading">
-                <h2 id="recent-title">Saved Checks</h2>
-                <a class="view-all" href="{{ url_for('student_history') }}">View History</a>
+                <h2 id="recent-title">Recent Checks</h2>
+                <a class="view-all" href="{{ url_for('student_history') }}">View All</a>
             </div>
             <div class="table-scroll">
                 <table>
@@ -63,9 +63,16 @@
                         </tr>
                     </thead>
                     <tbody>
+                        {% for record in recent_records %}
                         <tr>
-                            <td class="empty-history" colspan="4">Open History to see reports saved to your account. Your current report appears above after a check.</td>
+                            <td>{{ record.document_name }}</td>
+                            <td>{{ record.citation_style }}</td>
+                            <td>{{ record.checked_at.strftime('%d %b %Y, %H:%M UTC') }}</td>
+                            <td><a class="report-link" href="{{ url_for('saved_report', check_id=record.check_id) }}">View Report</a></td>
                         </tr>
+                        {% else %}
+                        <tr><td class="empty-history" colspan="4">No saved checks yet. Your completed checks will appear here.</td></tr>
+                        {% endfor %}
                     </tbody>
                 </table>
             </div>

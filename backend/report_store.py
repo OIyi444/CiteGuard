@@ -76,22 +76,48 @@ def save_report(get_connection, student_id: int, report: dict) -> int:
         _close(connection, cursor)
 
 
-def list_records(get_connection, student_id: int) -> list[dict]:
-    """只列出该账户已同时拥有 Record 和 Report 的检查，最近记录在前。"""
+def list_records(get_connection, student_id: int, *, limit=None, offset=0) -> list[dict]:
+    """按时间和 check_id 排序，读取该账户有完整 Report 的记录。"""
+
+    if limit is not None and (type(limit) is not int or limit < 1):
+        raise ValueError("limit must be a positive integer")
+    if type(offset) is not int or offset < 0:
+        raise ValueError("offset must be a nonnegative integer")
+
+    connection = get_connection()
+    cursor = None
+    try:
+        cursor = connection.cursor()
+        sql = (
+            "SELECT r.check_id, r.document_name, r.document_type, r.citation_style, "
+            "r.chcecked_at FROM CheckingRecord AS r "
+            "JOIN CheckingReport AS p ON p.check_id = r.check_id "
+            "WHERE r.student_id = %s "
+            "ORDER BY r.chcecked_at DESC, r.check_id DESC")
+        values = (student_id,)
+        if limit is not None:
+            sql += " LIMIT %s OFFSET %s"
+            values += (limit, offset)
+        cursor.execute(sql, values)
+        return [dict(zip(("check_id", "document_name", "document_type",
+                          "citation_style", "checked_at"), row))
+                for row in cursor.fetchall()]
+    finally:
+        _close(connection, cursor)
+
+
+def count_records(get_connection, student_id: int) -> int:
+    """为 History 分页统计当前账户同时有 Record 和 Report 的条数。"""
 
     connection = get_connection()
     cursor = None
     try:
         cursor = connection.cursor()
         cursor.execute(
-            "SELECT r.check_id, r.document_name, r.document_type, r.citation_style, "
-            "r.chcecked_at FROM CheckingRecord AS r "
+            "SELECT COUNT(*) FROM CheckingRecord AS r "
             "JOIN CheckingReport AS p ON p.check_id = r.check_id "
-            "WHERE r.student_id = %s "
-            "ORDER BY r.chcecked_at DESC, r.check_id DESC", (student_id,))
-        return [dict(zip(("check_id", "document_name", "document_type",
-                          "citation_style", "checked_at"), row))
-                for row in cursor.fetchall()]
+            "WHERE r.student_id = %s", (student_id,))
+        return cursor.fetchone()[0]
     finally:
         _close(connection, cursor)
 

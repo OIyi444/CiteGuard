@@ -8,7 +8,10 @@ from mysql.connector import Error, IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.utils.email import is_valid_email
-from backend.report_store import SavedReportInvalid, get_saved_report, list_records
+from backend.report_store import SavedReportInvalid, count_records, get_saved_report, list_records
+
+
+HISTORY_PAGE_SIZE = 10  # 与 History 的有界 SQL 查询及页码导航共用。
 
 
 def handle_register(get_connection):
@@ -252,8 +255,14 @@ def handle_home(get_connection):
         return redirect(url_for("login"))
     if "upload_csrf" not in session:
         session["upload_csrf"] = secrets.token_urlsafe(32)
+    try:
+        recent_records = list_records(get_connection, student_id, limit=5)
+    except (Error, ValueError) as error:
+        current_app.logger.warning("Recent checks load failed: %s (errno=%s)",
+                                   type(error).__name__, getattr(error, "errno", None))
+        return "Recent checks are temporarily unavailable. Please try again.", 503
     return render_template("home_placeholder.html", username=student[0],
-                           upload_csrf=session["upload_csrf"])
+                           upload_csrf=session["upload_csrf"], recent_records=recent_records)
 
 
 def _account_for_page(get_connection):
@@ -310,18 +319,31 @@ def handle_profile(get_connection):
 
 
 def handle_history(get_connection):
-    """只显示当前 Session 账户拥有、且已保存 Report 的 CheckingRecord。"""
+    """只分页显示当前 Session 账户拥有、且已保存 Report 的 CheckingRecord。"""
 
     student, response = _account_for_page(get_connection)
     if response is not None:
         return response
+    page = request.args.get("page", 1, type=int)
+    if page < 1:
+        abort(404)
     try:
-        records = list_records(get_connection, student[0])
+        total_records = count_records(get_connection, student[0])
+        total_pages = max(1, (total_records + HISTORY_PAGE_SIZE - 1) // HISTORY_PAGE_SIZE)
+        if page > total_pages:
+            abort(404)
+        records = list_records(get_connection, student[0], limit=HISTORY_PAGE_SIZE,
+                               offset=(page - 1) * HISTORY_PAGE_SIZE)
     except (Error, ValueError) as error:
         current_app.logger.warning("History load failed: %s (errno=%s)",
                                    type(error).__name__, getattr(error, "errno", None))
         return "Checking history is temporarily unavailable. Please try again.", 503
-    response = make_response(render_template("history.html", username=student[1], records=records))
+    page_start = max(1, page - 2)
+    page_end = min(total_pages, page_start + 4)
+    page_start = max(1, page_end - 4)
+    response = make_response(render_template(
+        "history.html", username=student[1], records=records, page=page,
+        total_pages=total_pages, page_numbers=range(page_start, page_end + 1)))
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -340,8 +362,9 @@ def handle_saved_report(get_connection, check_id):
         return "Saved report is temporarily unavailable. Please try again.", 503
     if report is None:
         abort(404)
+    back_url = url_for("student_home") if request.args.get("from") == "home" else url_for("student_history")
     response = make_response(render_template("report.html", username=student[1], report=report,
-                                             report_back_url=url_for("student_history")))
+                                             report_back_url=back_url))
     response.headers["Cache-Control"] = "no-store"
     return response
 

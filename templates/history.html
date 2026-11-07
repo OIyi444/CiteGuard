@@ -39,6 +39,15 @@
                     </tbody>
                 </table>
             </div>
+            {% if total_pages > 1 %}
+            <nav class="history-pagination" aria-label="History pages">
+                {% if page > 1 %}<a aria-label="Previous page" href="{{ url_for('student_history', page=page-1) }}">&#9664;</a>{% else %}<span aria-label="Previous page" aria-disabled="true">&#9664;</span>{% endif %}
+                {% for number in page_numbers %}
+                {% if number == page %}<span class="active" aria-current="page">{{ number }}</span>{% else %}<a href="{{ url_for('student_history', page=number) }}">{{ number }}</a>{% endif %}
+                {% endfor %}
+                {% if page < total_pages %}<a aria-label="Next page" href="{{ url_for('student_history', page=page+1) }}">&#9654;</a>{% else %}<span aria-label="Next page" aria-disabled="true">&#9654;</span>{% endif %}
+            </nav>
+            {% endif %}
         </section>
     </main>
     {% include '_logout_dialog.html' %}

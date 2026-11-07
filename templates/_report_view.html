@@ -4,7 +4,7 @@
                 <h1 id="report-title" tabindex="-1">Checking Report</h1>
                 <p>Review citation, reference and selected textual-rule findings in your document.</p>
             </div>
-            <button class="report-back" id="report-back" type="button" data-back-url="{{ report_back_url|default('') }}">{{ 'Back to History' if report_back_url is defined else 'Back to Home' }}</button>
+            <button class="report-back" id="report-back" type="button" data-back-url="{{ report_back_url|default('') }}">{{ 'Back to Home' if report_back_url|default('') == url_for('student_home') else 'Back to History' if report_back_url is defined else 'Back to Home' }}</button>
         </div>
         <p class="report-save-status" id="report-save-status" role="status" hidden></p>
         <section class="report-panel" id="report-panel" aria-label="Checking results" hidden>
@@ -29,8 +29,8 @@
             </section>
             <div class="report-content">
                 <section class="report-finding-list" id="report-finding-list" aria-labelledby="report-findings-title">
-                    <h2 id="report-findings-title">Detail Findings</h2>
-                    <div class="finding-columns" aria-hidden="true"><span>Location</span><span>Finding</span><span>Review state</span></div>
+                    <h2 id="report-findings-title">Detailed Findings</h2>
+                    <div class="finding-columns" aria-hidden="true"><span>Location</span><span>Finding</span><span>Review State</span></div>
                     <ol id="report-findings"></ol>
                 </section>
                 <aside class="report-detail" id="report-detail" aria-label="Selected finding details" aria-live="polite"></aside>

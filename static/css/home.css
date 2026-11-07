@@ -69,6 +69,10 @@ button, select {
     font-weight: 700;
 }
 
+.profile-link { color: inherit; text-decoration: none; }
+.avatar.profile-link { color: #0d164b; }
+.profile-link:hover { text-decoration: underline; }
+
 .username {
     overflow: hidden;
     max-width: 180px;
@@ -80,47 +84,6 @@ button, select {
 
 .account form {
     margin: 0;
-}
-
-.account-menu {
-    position: relative;
-}
-
-.account-menu summary {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    list-style: none;
-}
-
-.account-menu summary::-webkit-details-marker {
-    display: none;
-}
-
-.account-menu-links {
-    position: absolute;
-    z-index: 5;
-    top: calc(100% + 10px);
-    right: 0;
-    min-width: 150px;
-    padding: 6px;
-    border: 1px solid #cfdcee;
-    border-radius: 8px;
-    background: #fff;
-    box-shadow: 0 8px 24px rgba(10, 24, 60, 0.16);
-}
-
-.account-menu-links a {
-    display: block;
-    padding: 9px 12px;
-    border-radius: 5px;
-    color: #0d164b;
-    text-decoration: none;
-}
-
-.account-menu-links a:hover {
-    background: #eff5ff;
 }
 
 .logout-button {
@@ -390,6 +353,18 @@ td {
     text-align: center;
 }
 
+.report-link {
+    display: inline-block;
+    padding: 7px 11px;
+    border-radius: 5px;
+    background: #0968f7;
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.report-link:hover { background: #0058df; }
+
 .report-view {
     width: min(1360px, calc(100% - 48px));
     margin: 0 auto;
@@ -425,7 +400,7 @@ td {
     cursor: pointer;
 }
 
-.report-panel { overflow-wrap: anywhere; }
+.report-panel { min-width: 0; }
 .report-overview {
     display: flex;
     align-items: center;
@@ -449,7 +424,7 @@ td {
 }
 
 .report-document-name { display: grid; gap: 5px; flex: 1; min-width: 0; }
-.report-document-name strong { font-size: 17px; }
+.report-document-name strong { font-size: 17px; overflow-wrap: anywhere; }
 .report-document-name span, .report-overview-field span { color: #8190a7; font-size: 13px; }
 .report-overview-field { display: grid; gap: 6px; min-width: 130px; }
 .report-summary-heading { margin: 26px 0 14px; }
@@ -464,6 +439,7 @@ td {
 
 .report-summary-card {
     display: grid;
+    min-width: 0;
     gap: 7px;
     padding: 18px 20px;
     border-left: 4px solid #0968f7;
@@ -479,12 +455,14 @@ td {
 
 .report-content {
     display: grid;
-    grid-template-columns: minmax(0, 1.7fr) minmax(290px, 1fr);
+    /* minmax(0, ...) 允许长 Reference 预览收缩，避免挤坏 Location / Review State。 */
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
     gap: 18px;
     align-items: start;
 }
 
 .report-finding-list, .report-detail, .report-secondary {
+    min-width: 0;
     padding: 22px;
     border-radius: 11px;
     background: #fff;
@@ -492,7 +470,8 @@ td {
 
 .finding-columns, .finding-select {
     display: grid;
-    grid-template-columns: 1fr 1.6fr 1fr;
+    /* 中间列可缩小并截短预览；两侧保留可读宽度和完整的状态文字。 */
+    grid-template-columns: minmax(6rem, .8fr) minmax(0, 2.8fr) minmax(8rem, 1fr);
     gap: 10px;
 }
 .finding-columns { margin: 18px 0 6px; padding: 0 12px; color: #8190a7; font-size: 12px; }
@@ -500,7 +479,7 @@ td {
 #report-findings li { border-bottom: 1px solid #e6edf7; }
 .finding-select {
     width: 100%;
-    padding: 14px 12px;
+    padding: 11px 12px;
     border: 0;
     border-radius: 6px;
     background: #fff;
@@ -508,12 +487,16 @@ td {
     cursor: pointer;
     text-align: left;
 }
-.finding-select:hover, .finding-select[aria-pressed="true"] { background: #eef5ff; }
-.finding-excerpt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #627898; }
-.finding-state { font-size: 12px; font-weight: 700; }
-.state-confirmed { color: #b23636; }
-.state-review_required { color: #a36a06; }
-.state-unverified { color: #627898; }
+.finding-select:hover, .finding-select[aria-pressed="true"] { background: #e6f1ff; }
+.finding-select[aria-pressed="true"] { box-shadow: inset 3px 0 #0968f7; }
+.finding-location, .finding-label { min-width: 0; overflow: hidden; }
+.finding-location { align-self: center; white-space: nowrap; text-overflow: ellipsis; color: #536c92; }
+.finding-label { font-weight: 700; text-transform: capitalize; }
+.finding-excerpt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #627898; font-weight: 400; text-transform: none; }
+.finding-state { align-self: center; justify-self: end; padding: 5px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.state-confirmed { color: #a22828; background: #fde7e7; }
+.state-review_required { color: #805500; background: #fff0c7; }
+.state-unverified { color: #315d9c; background: #e4efff; }
 .finding-empty { padding: 24px 12px; color: #627898; }
 .report-detail h2 { margin: 8px 0 16px; font-size: 20px; text-transform: capitalize; }
 .report-detail p { line-height: 1.5; }
@@ -524,7 +507,11 @@ td {
     border-left: 3px solid #0968f7;
     background: #eef5ff;
     color: #31486c;
+    overflow-wrap: anywhere;
 }
+.report-detail p { overflow-wrap: anywhere; }
+.report-detail .finding-state { display: inline-block; }
+.report-secondary li { overflow-wrap: anywhere; }
 .report-secondary { margin-top: 18px; color: #31486c; }
 .report-secondary summary { cursor: pointer; font-weight: 700; }
 .report-secondary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
@@ -632,6 +619,21 @@ td {
 
 .history-card td a:hover { background: #0058df; }
 
+.history-pagination { display: flex; justify-content: flex-end; gap: 5px; margin-top: 18px; }
+.history-pagination a, .history-pagination span {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 6px;
+    border: 1px solid #8093b0;
+    border-radius: 18px;
+    color: #0d164b;
+    text-decoration: none;
+}
+.history-pagination a:hover, .history-pagination .active { border-color: #0968f7; color: #0968f7; background: #eef5ff; }
+.history-pagination [aria-disabled="true"] { color: #9eabba; border-color: #d6e1ee; }
+
 .visually-hidden {
     position: absolute;
     width: 1px;
@@ -652,6 +654,10 @@ select:focus-visible {
     outline: none;
     border-color: #61789d;
     background: #f5f8fc;
+}
+
+@media (max-width: 900px) {
+    .report-content { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 680px) {

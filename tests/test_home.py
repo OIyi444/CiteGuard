@@ -33,16 +33,17 @@ class HomePageTests(unittest.TestCase):
     def test_home_uses_real_username_and_shows_no_fake_history(self):
         self.sign_in()
         self.cursor.fetchone.return_value = ("Alice <script>",)
-        with patch("app.get_connection", return_value=self.connection):
+        with patch("app.get_connection", return_value=self.connection), patch(
+                "backend.web.accounts.list_records", return_value=[]):
             response = self.client.get("/home")
         body = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn("Alice &lt;script&gt;", body)
         self.assertNotIn("James", body)
         self.assertNotIn("Example 01", body)
-        self.assertIn("Saved Checks", body)
+        self.assertIn("Recent Checks", body)
         self.assertIn('href="/history"', body)
-        self.assertNotIn("No checks yet", body)
+        self.assertIn("No saved checks yet", body)
         self.assertNotIn("coming soon", body)
         self.assertNotIn('href="/report', body)
         self.assertIn('action="/logout"', body)

@@ -188,7 +188,8 @@ class UploadTests(unittest.TestCase):
         self.sign_in()
         connection = Mock()
         connection.cursor.return_value.fetchone.return_value = ("Alice",)
-        with patch("app.get_connection", return_value=connection):
+        with patch("app.get_connection", return_value=connection), patch(
+                "backend.web.accounts.list_records", return_value=[]):
             response = self.client.get("/home")
         self.assertEqual(response.status_code, 200)
         self.assertIn('name="csrf_token"', response.get_data(as_text=True))
