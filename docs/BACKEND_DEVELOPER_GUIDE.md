@@ -172,4 +172,12 @@ Step 11 没有改 Parsing Schema 1.0、Citation Detection、Matching 或 Consist
 
 `static/js/report.js:sourceLocation()` 把 DOCX 的 zero-based paragraph index **仅在显示时**加一；PDF 的 physical page number 不变。`sourceLocations()` 将重复的同页标签压缩为一次展示，原始 SourceSpans 和 Citation IDs 仍在报告中。Finding 列表增加原文 excerpt，方便分辨 `[1]` 和 `[2]` 等同名问题；原文使用 `textContent`，避免被解释成 HTML。详情仍有完整 excerpt、Source 位置、相关 IDs 与证据。`PARTIAL` 时 Report 提示只覆盖可靠提取的文字，并列出已有 Diagnostics；Crossref 的 request budget、API unavailable、no record、insufficient evidence 和 ineligible 都有不同说明，不把未验证项目称为确认错误。
 
-Home 的静态 Recent Check 空状态已改为 “Saved Checks” 入口；真实记录仍由 `/history` 查询，不在 Home 伪造数据。更多测试结果、FYP Test Case 表和无法执行的外部服务验证见 [Step 11 System Testing](step11_system_testing.md)。
+Step 11 当时的 Home 只有 “Saved Checks” 入口，真实记录只在 `/history` 查询；V1 后续 UI 修正已改为真实 Recent Checks，见下一节。Step 11 原始测试结果、FYP Test Case 表和无法执行的外部服务验证仍见 [Step 11 System Testing](step11_system_testing.md)。
+
+## 21. V1 Frontend UI 修正：Recent Checks、Pagination 与 Report
+
+`backend/report_store.py:list_records()` 现在可以通过 `limit` / `offset` 执行有界、按账户过滤的查询；`count_records()` 提供 History 总数。`backend/web/accounts.py:handle_home()` 取最新五条已保存检查，`handle_history()` 每页取十条，页码依据真实总数生成。`get_saved_report()` 的 Session owner 检查没有放松。
+
+`templates/_app_header.html` 的 Logo、Avatar、Username 分别直接连接 Home 和 Profile，不再有 Avatar dropdown。`templates/home_placeholder.html` 显示 Recent Checks 和 View All；`templates/history.html` 显示真实 Previous / page numbers / Next。成功保存的 `/check` 结果打开独立 `/report/<check_id>`；临时未保存报告仍留在 Home 以免丢失。两种 Report 使用同一个 `static/js/report.js` renderer。
+
+Report 的根本排版问题来自长 Reference/DOI 文字影响 Grid 的 min-content 宽度。`static/css/home.css` 用 `minmax(0, …)`、有界的 Location/Review State 列以及可截短的 Finding preview，完整可用文字留在 Detail panel。`finding.state` 独立映射 Confirmed issue、Review required、Could not verify；Crossref `NOT_FOUND` 仍是 Unverified，不当作已确认的文献错误。修正细节、浏览器观察和剩余视觉差异见 [V1 Frontend UI Corrections](v1_frontend_ui_corrections.md)。
