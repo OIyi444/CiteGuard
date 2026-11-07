@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CiteGuard — Home page</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+    <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/report.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
+</head>
+<body>
+    {% include '_app_header.html' %}
+
+    <main class="home-main" id="home-main">
+        <section class="intro" aria-labelledby="page-title">
+            <h1 id="page-title">Check Your Citation and References</h1>
+            <p>Upload your document and let CiteGuard help<br class="desktop-break"> you review citation and reference issues.</p>
+        </section>
+
+        <section class="check-panel" aria-label="Document checking">
+            <div class="dropzone" id="dropzone">
+                <svg class="document-icon" viewBox="0 0 32 38" fill="none" aria-hidden="true">
+                    <path d="M5 1h15l7 7v27a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z M20 1v8h7 M9 19h12 M9 25h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <p class="upload-title">Upload your document here</p>
+                <p class="upload-hint" id="upload-hint" aria-live="polite">
+                    <span id="formats-message">Supported formats: DOCX, PDF (10 MB maximum)</span>
+                    <span id="selection-message" hidden>Selected file: <strong id="selected-file"></strong> press Check to proceed</span>
+                    <span id="upload-error" hidden></span>
+                </p>
+                <input class="visually-hidden" id="document" name="document" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="upload-hint upload-feedback">
+                <label class="browse-button" for="document">Browse file</label>
+                <input id="upload-csrf" name="csrf_token" type="hidden" value="{{ upload_csrf }}">
+            </div>
+            <div class="check-controls">
+                <div class="style-field">
+                    <label for="citation-style">Citation Style:</label>
+                    <select id="citation-style" name="citation_style">
+                        <option value="">Select Style</option>
+                        <option value="apa7">APA 7th Edition</option>
+                        <option value="ieee">IEEE Style</option>
+                    </select>
+                </div>
+                <button class="check-button" id="check-button" type="button" data-upload-url="{{ url_for('check_uploaded_document') }}">Check</button>
+            </div>
+            <p class="check-feedback" id="upload-feedback" role="status" aria-live="polite" hidden></p>
+        </section>
+
+        <section class="recent-check" aria-labelledby="recent-title">
+            <div class="recent-heading">
+                <h2 id="recent-title">Saved Checks</h2>
+                <a class="view-all" href="{{ url_for('student_history') }}">View History</a>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Document</th>
+                            <th scope="col">Citation Style</th>
+                            <th scope="col">Date</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="empty-history" colspan="4">Open History to see reports saved to your account. Your current report appears above after a check.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    {% include '_report_view.html' %}
+
+    {% include '_logout_dialog.html' %}
+</body>
+</html>

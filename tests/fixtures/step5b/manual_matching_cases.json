@@ -1,0 +1,170 @@
+[
+  {
+    "id": "apa_single_direct",
+    "style": "APA7",
+    "body": "Prior work (Lee, 2022) supports this.",
+    "references": ["Lee, A. (2022). First work."],
+    "expected": [{"status": "DIRECT", "references": ["ref000001"]}],
+    "label_reason": "Exact sourced author and year."
+  },
+  {
+    "id": "apa_two_authors_direct",
+    "style": "APA7",
+    "body": "Prior work (Lee & Tan, 2022) supports this.",
+    "references": ["Lee, A., & Tan, B. (2022). First work."],
+    "expected": [{"status": "DIRECT", "references": ["ref000001"]}],
+    "label_reason": "Both author surnames and year agree in order."
+  },
+  {
+    "id": "apa_narrative_direct",
+    "style": "APA7",
+    "body": "Lee (2022) discusses the result.",
+    "references": ["Lee, A. (2022). First work."],
+    "expected": [{"status": "DIRECT", "references": ["ref000001"]}],
+    "label_reason": "Narrative author and year agree."
+  },
+  {
+    "id": "apa_et_al_direct",
+    "style": "APA7",
+    "body": "Lee et al. (2022) discuss the result.",
+    "references": ["Lee, A., Tan, B., & Lim, C. (2022). First work."],
+    "expected": [{"status": "DIRECT", "references": ["ref000001"]}],
+    "label_reason": "First author, year, and three-author reference support et al."
+  },
+  {
+    "id": "apa_organisation_boundary_unresolved",
+    "style": "APA7",
+    "body": "World Health Organization (2024) reports this.",
+    "references": ["World Health Organization. (2024). Global report."],
+    "expected": [{"status": "UNRESOLVED", "references": ["ref000001"]}],
+    "label_reason": "Full organisational author and year agree, but Step 3 marks the entry boundary ambiguous."
+  },
+  {
+    "id": "apa_suffix_direct",
+    "style": "APA7",
+    "body": "The work (Lee, 2022b) differs.",
+    "references": ["Lee, A. (2022a). First work.", "Lee, A. (2022b). Second work."],
+    "expected": [{"status": "DIRECT", "references": ["ref000002"]}],
+    "label_reason": "Year suffix selects the second otherwise similar entry."
+  },
+  {
+    "id": "apa_undated_suffix_boundary_unresolved",
+    "style": "APA7",
+    "body": "The work (Recite, n.d.-a) differs.",
+    "references": ["Recite. (n.d.-a). First work.", "Recite. (n.d.-b). Second work."],
+    "expected": [{"status": "UNRESOLVED", "references": ["ref000001"]}],
+    "label_reason": "Explicit n.d.-a identifies one candidate, but Step 3 marks its entry boundary ambiguous."
+  },
+  {
+    "id": "apa_undated_suffix_b_boundary_unresolved",
+    "style": "APA7",
+    "body": "The work (Recite, n.d.-b) differs.",
+    "references": ["Recite. (n.d.-a). First work.", "Recite. (n.d.-b). Second work."],
+    "expected": [{"status": "UNRESOLVED", "references": ["ref000002"]}],
+    "label_reason": "Explicit n.d.-b identifies the second candidate, but Step 3 marks its boundary ambiguous."
+  },
+  {
+    "id": "apa_missing_suffix_ambiguous",
+    "style": "APA7",
+    "body": "Prior work (Lee, 2022) supports this.",
+    "references": ["Lee, A. (2022a). First work.", "Lee, A. (2022b). Second work."],
+    "expected": [{"status": "AMBIGUOUS", "references": ["ref000001", "ref000002"]}],
+    "label_reason": "A citation without a suffix cannot choose between a and b entries."
+  },
+  {
+    "id": "apa_unicode_progressive",
+    "style": "APA7",
+    "body": "The study (Garcia, 2022) supports this.",
+    "references": ["García, A. (2022). First work."],
+    "expected": [{"status": "PROBABLE", "references": ["ref000001"]}],
+    "label_reason": "Full surname agrees only after accent folding; exact year remains required."
+  },
+  {
+    "id": "apa_particle_progressive",
+    "style": "APA7",
+    "body": "The study (Santos, 2024) supports this.",
+    "references": ["dos Santos, E. A. (2024). First work."],
+    "expected": [{"status": "PROBABLE", "references": ["ref000001"]}],
+    "label_reason": "Omitted recognised surname particle and exact year, with one candidate."
+  },
+  {
+    "id": "apa_acronym_boundary_unresolved",
+    "style": "APA7",
+    "body": "The guidance (WHO, 2024) supports this.",
+    "references": ["World Health Organization. (2024). Global report."],
+    "expected": [{"status": "UNRESOLVED", "references": ["ref000001"]}],
+    "label_reason": "WHO is the initialism of the full organisation, but the entry boundary is ambiguous."
+  },
+  {
+    "id": "apa_ambiguous_duplicate",
+    "style": "APA7",
+    "body": "Prior work (Lee, 2022) supports this.",
+    "references": ["Lee, A. (2022). First work.", "Lee, A. (2022). Second work."],
+    "expected": [{"status": "AMBIGUOUS", "references": ["ref000001", "ref000002"]}],
+    "label_reason": "Two references share the exact author-year key."
+  },
+  {
+    "id": "apa_unmatched",
+    "style": "APA7",
+    "body": "Prior work (Brown, 2020) supports this.",
+    "references": ["Lee, A. (2022). First work."],
+    "expected": [{"status": "UNMATCHED", "references": []}],
+    "label_reason": "Complete available author-year evidence has no candidate; no missing-reference error is inferred."
+  },
+  {
+    "id": "apa_no_fuzzy_surname",
+    "style": "APA7",
+    "body": "Prior work (Smyth, 2022) supports this.",
+    "references": ["Smith, A. (2022). First work."],
+    "expected": [{"status": "UNMATCHED", "references": []}],
+    "label_reason": "Similar surnames and equal years alone are insufficient."
+  },
+  {
+    "id": "apa_unresolved_reference_metadata",
+    "style": "APA7",
+    "body": "Prior work (Smith, 2022) supports this.",
+    "references": ["Unparseable reference fragment."],
+    "expected": [{"status": "UNRESOLVED", "references": []}],
+    "label_reason": "An unreadable reference cannot prove absence."
+  },
+  {
+    "id": "ieee_direct",
+    "style": "IEEE",
+    "body": "Prior work [1] supports this.",
+    "references": ["[1] A. Lee, \"First work,\" Journal of Tests, vol. 2, 2022."],
+    "expected": [{"status": "DIRECT", "references": ["ref000001"]}],
+    "label_reason": "Recognised citation number equals one numbered entry."
+  },
+  {
+    "id": "ieee_ambiguous_duplicate_number",
+    "style": "IEEE",
+    "body": "Prior work [1] supports this.",
+    "references": ["[1] A. Lee, \"First work,\" Journal One, vol. 2, 2022.", "[1] B. Tan, \"Second work,\" Journal Two, vol. 3, 2023."],
+    "expected": [{"status": "AMBIGUOUS", "references": ["ref000001", "ref000002"]}],
+    "label_reason": "Two segmented entries use the same number."
+  },
+  {
+    "id": "ieee_unmatched",
+    "style": "IEEE",
+    "body": "Prior work [3] supports this.",
+    "references": ["[1] A. Lee, \"First work,\" Journal of Tests, vol. 2, 2022."],
+    "expected": [{"status": "UNMATCHED", "references": []}],
+    "label_reason": "No entry carries citation number 3; this is not yet a missing-reference finding."
+  },
+  {
+    "id": "ieee_section_context_unresolved",
+    "style": "IEEE",
+    "body": "Section 2 [1] shows the design.",
+    "references": ["[1] A. Lee, \"First work,\" Journal of Tests, vol. 2, 2022."],
+    "expected": [{"status": "UNRESOLVED", "references": []}],
+    "label_reason": "The number follows a section label and is not safely confirmed as a citation."
+  },
+  {
+    "id": "ieee_figure_context_unresolved",
+    "style": "IEEE",
+    "body": "Figure 2 [1] shows the design.",
+    "references": ["[1] A. Lee, \"First work,\" Journal of Tests, vol. 2, 2022."],
+    "expected": [{"status": "UNRESOLVED", "references": []}],
+    "label_reason": "Step 4 marks the figure-source context ambiguous."
+  }
+]

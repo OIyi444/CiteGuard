@@ -1,0 +1,2 @@
+# Standalone Step 2 evaluation dependency. Final deployment licensing is unresolved.
+PyMuPDF==1.28.2

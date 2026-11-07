@@ -1,0 +1,4 @@
+# Synthetic PDF fixture generation and Step 2 tests.
+-r requirements-step2.txt
+pytest==8.4.2
+reportlab==4.4.9

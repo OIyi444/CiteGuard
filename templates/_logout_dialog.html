@@ -1,0 +1,11 @@
+<dialog class="logout-dialog" id="logout-dialog"
+        aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-description">
+    <h2 id="logout-dialog-title">Are you sure you want to Log out?</h2>
+    <p id="logout-dialog-description">You'll need to sign in again to access your account.</p>
+    <div class="logout-actions">
+        <button class="logout-cancel" id="close-logout-dialog" type="button" autofocus>Close</button>
+        <form method="post" action="{{ url_for('logout') }}">
+            <button class="logout-confirm" type="submit">Logout</button>
+        </form>
+    </div>
+</dialog>

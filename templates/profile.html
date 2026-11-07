@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CiteGuard — Profile</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+    <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+</head>
+<body>
+    {% include '_app_header.html' %}
+    <main class="account-main">
+        <h1>Profile</h1>
+        <p class="page-subtitle">Your account information.</p>
+        <section class="account-overview" aria-label="Account overview">
+            <span class="profile-avatar" aria-hidden="true">{{ username[0]|upper }}</span>
+            <div>
+                <h2>{{ username }}</h2>
+                <p>Account ID: {{ student_id }}</p>
+            </div>
+        </section>
+        <section class="account-information" aria-labelledby="profile-information-title">
+            <h2 id="profile-information-title">Profile Information</h2>
+            <p class="page-subtitle">Personal information connected to your CiteGuard account.</p>
+            <dl class="profile-fields">
+                <div><dt>Username</dt><dd>{{ username }}</dd></div>
+                <div><dt>Email address</dt><dd>{{ email }}</dd></div>
+                <div><dt>Member since</dt><dd>{{ member_since }}</dd></div>
+            </dl>
+        </section>
+    </main>
+    {% include '_logout_dialog.html' %}
+</body>
+</html>

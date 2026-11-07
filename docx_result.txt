@@ -1,0 +1,337 @@
+﻿Document: example 01.docx (IEEE)
+Extraction: SUCCESS
+Reference region: FOUND
+Reference heading: 'References'
+References: 4
+Citation groups: 8
+Occurrences: 8
+Matching statuses: DIRECT=8, PROBABLE=0, AMBIGUOUS=0, UNMATCHED=0, UNRESOLVED=0
+Diagnostics: 0
+
+Reference ref000001 (index 0, CONFIDENT)
+  raw_text: [1] A. Smith and B. Johnson, "Scalable distributed consensus protocols in edge computing networks," IEEE Transactions on Parallel and Distributed Systems, vol. 32, no. 4, pp. 812û825, Apr. 2021, doi: 10.1109/TPDS.2021.3051234.
+  reference_number: 1
+  SourceSpans: tb000009[0:226] (paragraph 8)
+  parse_status: COMPLETE
+  source_type: JOURNAL_ARTICLE (SUPPORTED)
+  author[1]: 'A. Smith' [PRESENT]
+    SourceSpans: tb000009[4:12] (paragraph 8)
+  author[2]: 'B. Johnson' [PRESENT]
+    SourceSpans: tb000009[17:27] (paragraph 8)
+  publication_year: '2021' [PRESENT]
+    SourceSpans: tb000009[189:193] (paragraph 8)
+  work_title: 'Scalable distributed consensus protocols in edge computing networks' [PRESENT]
+    SourceSpans: tb000009[30:97] (paragraph 8)
+  journal_title: 'IEEE Transactions on Parallel and Distributed Systems' [PRESENT]
+    SourceSpans: tb000009[100:153] (paragraph 8)
+  volume: '32' [PRESENT]
+    SourceSpans: tb000009[160:162] (paragraph 8)
+  issue: '4' [PRESENT]
+    SourceSpans: tb000009[168:169] (paragraph 8)
+  page_range: '812û825' [PRESENT]
+    SourceSpans: tb000009[175:182] (paragraph 8)
+  doi: '10.1109/TPDS.2021.3051234' [PRESENT]
+    SourceSpans: tb000009[200:225] (paragraph 8)
+
+Reference ref000002 (index 1, CONFIDENT)
+  raw_text: [2] L. Chen, K. Wang, and H. Liu, "Energy-efficient neural architecture search for autonomous embedded systems," IEEE Internet of Things Journal, vol. 9, no. 11, pp. 8430û8442, Jun. 2022, doi: 10.1109/JIOT.2022.3160987.
+  reference_number: 2
+  SourceSpans: tb000010[0:219] (paragraph 9)
+  parse_status: COMPLETE
+  source_type: JOURNAL_ARTICLE (SUPPORTED)
+  author[1]: 'L. Chen' [PRESENT]
+    SourceSpans: tb000010[4:11] (paragraph 9)
+  author[2]: 'K. Wang' [PRESENT]
+    SourceSpans: tb000010[13:20] (paragraph 9)
+  author[3]: 'H. Liu' [PRESENT]
+    SourceSpans: tb000010[26:32] (paragraph 9)
+  publication_year: '2022' [PRESENT]
+    SourceSpans: tb000010[182:186] (paragraph 9)
+  work_title: 'Energy-efficient neural architecture search for autonomous embedded systems' [PRESENT]
+    SourceSpans: tb000010[35:110] (paragraph 9)
+  journal_title: 'IEEE Internet of Things Journal' [PRESENT]
+    SourceSpans: tb000010[113:144] (paragraph 9)
+  volume: '9' [PRESENT]
+    SourceSpans: tb000010[151:152] (paragraph 9)
+  issue: '11' [PRESENT]
+    SourceSpans: tb000010[158:160] (paragraph 9)
+  page_range: '8430û8442' [PRESENT]
+    SourceSpans: tb000010[166:175] (paragraph 9)
+  doi: '10.1109/JIOT.2022.3160987' [PRESENT]
+    SourceSpans: tb000010[193:218] (paragraph 9)
+
+Reference ref000003 (index 2, CONFIDENT)
+  raw_text: [3] M. Rodriguez and S. Patel, "Zero-trust cryptographic verification in multi-cloud microservices," IEEE Security & Privacy, vol. 21, no. 2, pp. 45û54, Mar. 2023, doi: 10.1109/MSEC.2023.3245678.
+  reference_number: 3
+  SourceSpans: tb000011[0:195] (paragraph 10)
+  parse_status: COMPLETE
+  source_type: JOURNAL_ARTICLE (SUPPORTED)
+  author[1]: 'M. Rodriguez' [PRESENT]
+    SourceSpans: tb000011[4:16] (paragraph 10)
+  author[2]: 'S. Patel' [PRESENT]
+    SourceSpans: tb000011[21:29] (paragraph 10)
+  publication_year: '2023' [PRESENT]
+    SourceSpans: tb000011[158:162] (paragraph 10)
+  work_title: 'Zero-trust cryptographic verification in multi-cloud microservices' [PRESENT]
+    SourceSpans: tb000011[32:98] (paragraph 10)
+  journal_title: 'IEEE Security & Privacy' [PRESENT]
+    SourceSpans: tb000011[101:124] (paragraph 10)
+  volume: '21' [PRESENT]
+    SourceSpans: tb000011[131:133] (paragraph 10)
+  issue: '2' [PRESENT]
+    SourceSpans: tb000011[139:140] (paragraph 10)
+  page_range: '45û54' [PRESENT]
+    SourceSpans: tb000011[146:151] (paragraph 10)
+  doi: '10.1109/MSEC.2023.3245678' [PRESENT]
+    SourceSpans: tb000011[169:194] (paragraph 10)
+
+Reference ref000004 (index 3, CONFIDENT)
+  raw_text: [4] D. Kim, E. Park, and J. Choi, "Adaptive congestion control for ultra-low latency 6G vehicular networks," IEEE Journal on Selected Areas in Communications, vol. 41, no. 5, pp. 1310û1324, May 2023, doi: 10.1109/JSAC.2023.3267890.
+  reference_number: 4
+  SourceSpans: tb000012[0:231] (paragraph 11)
+  parse_status: COMPLETE
+  source_type: JOURNAL_ARTICLE (SUPPORTED)
+  author[1]: 'D. Kim' [PRESENT]
+    SourceSpans: tb000012[4:10] (paragraph 11)
+  author[2]: 'E. Park' [PRESENT]
+    SourceSpans: tb000012[12:19] (paragraph 11)
+  author[3]: 'J. Choi' [PRESENT]
+    SourceSpans: tb000012[25:32] (paragraph 11)
+  publication_year: '2023' [PRESENT]
+    SourceSpans: tb000012[194:198] (paragraph 11)
+  work_title: 'Adaptive congestion control for ultra-low latency 6G vehicular networks' [PRESENT]
+    SourceSpans: tb000012[35:106] (paragraph 11)
+  journal_title: 'IEEE Journal on Selected Areas in Communications' [PRESENT]
+    SourceSpans: tb000012[109:157] (paragraph 11)
+  volume: '41' [PRESENT]
+    SourceSpans: tb000012[164:166] (paragraph 11)
+  issue: '5' [PRESENT]
+    SourceSpans: tb000012[172:173] (paragraph 11)
+  page_range: '1310û1324' [PRESENT]
+    SourceSpans: tb000012[179:188] (paragraph 11)
+  doi: '10.1109/JSAC.2023.3267890' [PRESENT]
+    SourceSpans: tb000012[205:230] (paragraph 11)
+
+CitationGroup cg000001 (RECOGNISED)
+  raw_text: [1]
+  group_type: numeric
+  occurrence_ids: cit000001
+  SourceSpans: tb000003[297:300] (paragraph 2)
+
+CitationGroup cg000002 (RECOGNISED)
+  raw_text: [2]
+  group_type: numeric
+  occurrence_ids: cit000002
+  SourceSpans: tb000003[478:481] (paragraph 2)
+
+CitationGroup cg000003 (RECOGNISED)
+  raw_text: [3]
+  group_type: numeric
+  occurrence_ids: cit000003
+  SourceSpans: tb000005[284:287] (paragraph 4)
+
+CitationGroup cg000004 (RECOGNISED)
+  raw_text: [4]
+  group_type: numeric
+  occurrence_ids: cit000004
+  SourceSpans: tb000005[499:502] (paragraph 4)
+
+CitationGroup cg000005 (RECOGNISED)
+  raw_text: [1]
+  group_type: numeric
+  occurrence_ids: cit000005
+  SourceSpans: tb000007[38:41] (paragraph 6)
+
+CitationGroup cg000006 (RECOGNISED)
+  raw_text: [2]
+  group_type: numeric
+  occurrence_ids: cit000006
+  SourceSpans: tb000007[76:79] (paragraph 6)
+
+CitationGroup cg000007 (RECOGNISED)
+  raw_text: [3]
+  group_type: numeric
+  occurrence_ids: cit000007
+  SourceSpans: tb000007[120:123] (paragraph 6)
+
+CitationGroup cg000008 (RECOGNISED)
+  raw_text: [4]
+  group_type: numeric
+  occurrence_ids: cit000008
+  SourceSpans: tb000007[164:167] (paragraph 6)
+
+Occurrence cit000001 (RECOGNISED)
+  raw_text: [1]
+  citation_group_id: cg000001
+  citation_form: numeric
+  author_expression: None
+  parsed_authors: ()
+  publication_year: None
+  year_suffix: None
+  reference_number: 1
+  source_locator: None
+  SourceSpans: tb000003[297:300] (paragraph 2)
+
+Occurrence cit000002 (RECOGNISED)
+  raw_text: [2]
+  citation_group_id: cg000002
+  citation_form: numeric
+  author_expression: None
+  parsed_authors: ()
+  publication_year: None
+  year_suffix: None
+  reference_number: 2
+  source_locator: None
+  SourceSpans: tb000003[478:481] (paragraph 2)
+
+Occurrence cit000003 (RECOGNISED)
+  raw_text: [3]
+  citation_group_id: cg000003
+  citation_form: numeric
+  author_expression: None
+  parsed_authors: ()
+  publication_year: None
+  year_suffix: None
+  reference_number: 3
+  source_locator: None
+  SourceSpans: tb000005[284:287] (paragraph 4)
+
+Occurrence cit000004 (RECOGNISED)
+  raw_text: [4]
+  citation_group_id: cg000004
+  citation_form: numeric
+  author_expression: None
+  parsed_authors: ()
+  publication_year: None
+  year_suffix: None
+  reference_number: 4
+  source_locator: None
+  SourceSpans: tb000005[499:502] (paragraph 4)
+
+Occurrence cit000005 (RECOGNISED)
+  raw_text: [1]
+  citation_group_id: cg000005
+  citation_form: numeric
+  author_expression: None
+  parsed_authors: ()
+  publication_year: None
+  year_suffix: None
+  reference_number: 1
+  source_locator: None
+  SourceSpans: tb000007[38:41] (paragraph 6)
+
+Occurrence cit000006 (RECOGNISED)
+  raw_text: [2]
+  citation_group_id: cg000006
+  citation_form: numeric
+  author_expression: None
+  parsed_authors: ()
+  publication_year: None
+  year_suffix: None
+  reference_number: 2
+  source_locator: None
+  SourceSpans: tb000007[76:79] (paragraph 6)
+
+Occurrence cit000007 (RECOGNISED)
+  raw_text: [3]
+  citation_group_id: cg000007
+  citation_form: numeric
+  author_expression: None
+  parsed_authors: ()
+  publication_year: None
+  year_suffix: None
+  reference_number: 3
+  source_locator: None
+  SourceSpans: tb000007[120:123] (paragraph 6)
+
+Occurrence cit000008 (RECOGNISED)
+  raw_text: [4]
+  citation_group_id: cg000008
+  citation_form: numeric
+  author_expression: None
+  parsed_authors: ()
+  publication_year: None
+  year_suffix: None
+  reference_number: 4
+  source_locator: None
+  SourceSpans: tb000007[164:167] (paragraph 6)
+
+Match cit000001 (group cg000001)
+  citation: [1]
+  status: DIRECT
+  cited_date: unavailable
+  reason: exact_reference_number
+  citation SourceSpans: tb000003[297:300] (paragraph 2)
+  candidate: ref000001 (boundary CONFIDENT, reference date 2021)
+    SourceSpans: tb000009[0:226] (paragraph 8)
+    evidence SourceSpans: tb000009[4:12] (paragraph 8), tb000009[17:27] (paragraph 8), tb000009[189:193] (paragraph 8)
+
+Match cit000002 (group cg000002)
+  citation: [2]
+  status: DIRECT
+  cited_date: unavailable
+  reason: exact_reference_number
+  citation SourceSpans: tb000003[478:481] (paragraph 2)
+  candidate: ref000002 (boundary CONFIDENT, reference date 2022)
+    SourceSpans: tb000010[0:219] (paragraph 9)
+    evidence SourceSpans: tb000010[4:11] (paragraph 9), tb000010[13:20] (paragraph 9), tb000010[26:32] (paragraph 9), tb000010[182:186] (paragraph 9)
+
+Match cit000003 (group cg000003)
+  citation: [3]
+  status: DIRECT
+  cited_date: unavailable
+  reason: exact_reference_number
+  citation SourceSpans: tb000005[284:287] (paragraph 4)
+  candidate: ref000003 (boundary CONFIDENT, reference date 2023)
+    SourceSpans: tb000011[0:195] (paragraph 10)
+    evidence SourceSpans: tb000011[4:16] (paragraph 10), tb000011[21:29] (paragraph 10), tb000011[158:162] (paragraph 10)
+
+Match cit000004 (group cg000004)
+  citation: [4]
+  status: DIRECT
+  cited_date: unavailable
+  reason: exact_reference_number
+  citation SourceSpans: tb000005[499:502] (paragraph 4)
+  candidate: ref000004 (boundary CONFIDENT, reference date 2023)
+    SourceSpans: tb000012[0:231] (paragraph 11)
+    evidence SourceSpans: tb000012[4:10] (paragraph 11), tb000012[12:19] (paragraph 11), tb000012[25:32] (paragraph 11), tb000012[194:198] (paragraph 11)
+
+Match cit000005 (group cg000005)
+  citation: [1]
+  status: DIRECT
+  cited_date: unavailable
+  reason: exact_reference_number
+  citation SourceSpans: tb000007[38:41] (paragraph 6)
+  candidate: ref000001 (boundary CONFIDENT, reference date 2021)
+    SourceSpans: tb000009[0:226] (paragraph 8)
+    evidence SourceSpans: tb000009[4:12] (paragraph 8), tb000009[17:27] (paragraph 8), tb000009[189:193] (paragraph 8)
+
+Match cit000006 (group cg000006)
+  citation: [2]
+  status: DIRECT
+  cited_date: unavailable
+  reason: exact_reference_number
+  citation SourceSpans: tb000007[76:79] (paragraph 6)
+  candidate: ref000002 (boundary CONFIDENT, reference date 2022)
+    SourceSpans: tb000010[0:219] (paragraph 9)
+    evidence SourceSpans: tb000010[4:11] (paragraph 9), tb000010[13:20] (paragraph 9), tb000010[26:32] (paragraph 9), tb000010[182:186] (paragraph 9)
+
+Match cit000007 (group cg000007)
+  citation: [3]
+  status: DIRECT
+  cited_date: unavailable
+  reason: exact_reference_number
+  citation SourceSpans: tb000007[120:123] (paragraph 6)
+  candidate: ref000003 (boundary CONFIDENT, reference date 2023)
+    SourceSpans: tb000011[0:195] (paragraph 10)
+    evidence SourceSpans: tb000011[4:16] (paragraph 10), tb000011[21:29] (paragraph 10), tb000011[158:162] (paragraph 10)
+
+Match cit000008 (group cg000008)
+  citation: [4]
+  status: DIRECT
+  cited_date: unavailable
+  reason: exact_reference_number
+  citation SourceSpans: tb000007[164:167] (paragraph 6)
+  candidate: ref000004 (boundary CONFIDENT, reference date 2023)
+    SourceSpans: tb000012[0:231] (paragraph 11)
+    evidence SourceSpans: tb000012[4:10] (paragraph 11), tb000012[12:19] (paragraph 11), tb000012[25:32] (paragraph 11), tb000012[194:198] (paragraph 11)

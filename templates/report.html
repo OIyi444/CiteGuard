@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CiteGuard — Saved Report</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+    <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/report.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/saved_report.js') }}" defer></script>
+</head>
+<body>
+    {% include '_app_header.html' %}
+    {% include '_report_view.html' %}
+    <script type="application/json" id="saved-report-data">{{ report|tojson }}</script>
+    {% include '_logout_dialog.html' %}
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "document": "CiteGuard_Chapter_2_V6.docx",
+  "method": "Manually read the full text of each listed original DOCX paragraph and transcribed every in-text citation in that paragraph. This is a selected verification sample, not a representative accuracy study.",
+  "paragraphs": {
+    "1": [],
+    "2": ["(Efron & Ravid, 2026)"],
+    "3": [],
+    "10": ["Jailani et al. (2025)", "Azmar et al. (2026)"],
+    "11": ["Jailani et al. (2025)", "Azmar et al. (2026)"],
+    "12": ["Mahmud and Mohd Tahir (2024)", "Divecha et al. (2023)"],
+    "13": [],
+    "16": ["Helen et al. (2023)", "dos Santos et al. (2024)"],
+    "17": [],
+    "25": [],
+    "36": ["Jailani et al. (2025)", "Azmar et al. (2026)", "Mohamad Rosman et al. (2022)", "Ali et al. (2026)", "Ho (2022)"]
+  }
+}

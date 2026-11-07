@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CiteGuard — History</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+    <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+</head>
+<body>
+    {% include '_app_header.html' %}
+    <main class="account-main">
+        <h1>History</h1>
+        <p class="page-subtitle">Review your previous document checks and reopen their reports.</p>
+        <section class="history-card" aria-labelledby="history-list-title">
+            <h2 id="history-list-title">Previous checks</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr>
+                        <th scope="col">Document</th>
+                        <th scope="col">Citation Style</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Action</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for record in records %}
+                    <tr>
+                        <td>{{ record.document_name }}</td>
+                        <td>{{ record.citation_style }}</td>
+                        <td>{{ record.checked_at.strftime('%d %b %Y, %H:%M UTC') }}</td>
+                        <td><a href="{{ url_for('saved_report', check_id=record.check_id) }}">View Report</a></td>
+                    </tr>
+                    {% else %}
+                    <tr><td class="empty-history" colspan="4">
+                        <strong>No saved checks yet.</strong>
+                        Your completed checks will appear here.
+                    </td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+    {% include '_logout_dialog.html' %}
+</body>
+</html>

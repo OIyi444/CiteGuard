@@ -1,0 +1,46 @@
+    <main class="report-view" id="report-view" hidden>
+        <div class="report-heading">
+            <div>
+                <h1 id="report-title" tabindex="-1">Checking Report</h1>
+                <p>Review citation, reference and selected textual-rule findings in your document.</p>
+            </div>
+            <button class="report-back" id="report-back" type="button" data-back-url="{{ report_back_url|default('') }}">{{ 'Back to History' if report_back_url is defined else 'Back to Home' }}</button>
+        </div>
+        <p class="report-save-status" id="report-save-status" role="status" hidden></p>
+        <section class="report-panel" id="report-panel" aria-label="Checking results" hidden>
+            <div class="report-overview">
+                <span class="report-file-icon" id="report-file-icon" aria-hidden="true"></span>
+                <div class="report-document-name">
+                    <strong id="report-document"></strong>
+                    <span id="report-meta"></span>
+                </div>
+                <div class="report-overview-field"><span>Citation Style</span><strong id="report-style"></strong></div>
+                <div class="report-overview-field"><span>Checked on</span><strong id="report-checked"></strong></div>
+            </div>
+            <div class="report-summary-heading">
+                <h2>Summary of Results</h2>
+                <span id="report-total"></span>
+            </div>
+            <div class="report-counts" id="report-counts"></div>
+            <p class="report-processing" id="report-status"></p>
+            <section class="report-notice" id="report-notice" aria-label="Processing limitations" hidden>
+                <p id="report-processing-help"></p>
+                <ul id="report-diagnostics"></ul>
+            </section>
+            <div class="report-content">
+                <section class="report-finding-list" id="report-finding-list" aria-labelledby="report-findings-title">
+                    <h2 id="report-findings-title">Detail Findings</h2>
+                    <div class="finding-columns" aria-hidden="true"><span>Location</span><span>Finding</span><span>Review state</span></div>
+                    <ol id="report-findings"></ol>
+                </section>
+                <aside class="report-detail" id="report-detail" aria-label="Selected finding details" aria-live="polite"></aside>
+            </div>
+            <details class="report-secondary">
+                <summary>Matching and Crossref results</summary>
+                <div class="report-secondary-grid">
+                    <div><h3>Citation matching</h3><ul id="report-matching"></ul></div>
+                    <div><h3>Crossref verification</h3><ul id="report-crossref"></ul></div>
+                </div>
+            </details>
+        </section>
+    </main>

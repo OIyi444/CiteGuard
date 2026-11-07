@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <!-- Page metadata and stylesheet / 页面信息与样式表 -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CiteGuard — Sign Up</title>
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/register.css') }}"
+    >
+</head>
+
+<body>
+    <main class="card">
+        <!-- Brand and page introduction / 品牌标志与页面介绍 -->
+        <div class="brand" aria-label="CiteGuard">
+            <svg viewBox="0 0 24 28" fill="none" aria-hidden="true">
+                <path
+                    d="M5 2h10l5 5v18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z M15 2v6h5 M7 13h9 M7 17h9 M7 21h6"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                />
+            </svg>
+            <span>CiteGuard</span>
+        </div>
+
+        <h1>Sign Up</h1>
+        <p class="intro">Create an account to start using CiteGuard</p>
+
+        <!-- Registration feedback / 注册结果反馈 -->
+        {% if message %}
+            <p class="notice error" role="alert">{{ message }}</p>
+        {% endif %}
+
+            <form method="post" action="{{ url_for('register') }}">
+                <!-- Username field / 用户名输入框 -->
+                <label for="username">Username</label>
+                <div class="field">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="7" r="3" />
+                        <path d="M5 20v-2a7 7 0 0 1 14 0v2" />
+                    </svg>
+                    <input
+                        id="username"
+                        name="username"
+                        type="text"
+                        autocomplete="username"
+                        placeholder="Enter your username"
+                        value="{{ values.username if values else '' }}"
+                        minlength="3"
+                        maxlength="50"
+                        pattern="[A-Za-z0-9._-]+"
+                        required
+                    >
+                </div>
+
+                <!-- Email field / 邮箱输入框 -->
+                <label for="email">Email address</label>
+                <div class="field">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="2" y="5" width="20" height="14" rx="2" />
+                        <path d="m3 7 9 7 9-7" />
+                    </svg>
+                    <input
+                        id="email"
+                        name="email"
+                        type="email"
+                        autocomplete="email"
+                        placeholder="Enter your Email"
+                        value="{{ values.email if values else '' }}"
+                        maxlength="255"
+                        required
+                    >
+                </div>
+
+                <!-- Password field and visibility button / 密码输入框与显示按钮 -->
+                <label for="password">Password</label>
+                <div class="field password-field">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="5" y="10" width="14" height="11" rx="2" />
+                        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                    </svg>
+                    <input
+                        id="password"
+                        name="password"
+                        type="password"
+                        autocomplete="new-password"
+                        placeholder="Create your password"
+                        minlength="8"
+                        maxlength="128"
+                        required
+                    >
+                    <button
+                        class="toggle"
+                        type="button"
+                        data-target="password"
+                        aria-label="Show password"
+                        aria-pressed="false"
+                    >
+                        <svg class="eye-open" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" />
+                            <circle cx="12" cy="12" r="3" />
+                        </svg>
+                        <img class="eye-closed" src="{{ url_for('static', filename='images/eye-closed.png') }}" alt="" width="19" height="19">
+                    </button>
+                </div>
+
+                <!-- Password confirmation field / 确认密码输入框 -->
+                <label for="confirm_password">Confirm Password</label>
+                <div class="field password-field">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="5" y="10" width="14" height="11" rx="2" />
+                        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                    </svg>
+                    <input
+                        id="confirm_password"
+                        name="confirm_password"
+                        type="password"
+                        autocomplete="new-password"
+                        placeholder="Confirm your password"
+                        minlength="8"
+                        maxlength="128"
+                        required
+                    >
+                    <button
+                        class="toggle"
+                        type="button"
+                        data-target="confirm_password"
+                        aria-label="Show password confirmation"
+                        aria-pressed="false"
+                    >
+                        <svg class="eye-open" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" />
+                            <circle cx="12" cy="12" r="3" />
+                        </svg>
+                        <img class="eye-closed" src="{{ url_for('static', filename='images/eye-closed.png') }}" alt="" width="19" height="19">
+                    </button>
+                </div>
+
+                <!-- Submit registration / 提交注册资料 -->
+                <button class="submit" type="submit">Sign up</button>
+            </form>
+        <p class="foot">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+    </main>
+
+    <!-- Password visibility interaction / 密码显示切换功能 -->
+    <script
+        src="{{ url_for('static', filename='js/register.js') }}"
+        defer
+    ></script>
+</body>
+</html>
