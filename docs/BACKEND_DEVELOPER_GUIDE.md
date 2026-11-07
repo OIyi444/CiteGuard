@@ -181,3 +181,7 @@ Step 11 当时的 Home 只有 “Saved Checks” 入口，真实记录只在 `/h
 `templates/_app_header.html` 的 Logo、Avatar、Username 分别直接连接 Home 和 Profile，不再有 Avatar dropdown。`templates/home_placeholder.html` 显示 Recent Checks 和 View All；`templates/history.html` 显示真实 Previous / page numbers / Next。成功保存的 `/check` 结果打开独立 `/report/<check_id>`；临时未保存报告仍留在 Home 以免丢失。两种 Report 使用同一个 `static/js/report.js` renderer。
 
 Report 的根本排版问题来自长 Reference/DOI 文字影响 Grid 的 min-content 宽度。`static/css/home.css` 用 `minmax(0, …)`、有界的 Location/Review State 列以及可截短的 Finding preview，完整可用文字留在 Detail panel。`finding.state` 独立映射 Confirmed issue、Review required、Could not verify；Crossref `NOT_FOUND` 仍是 Unverified，不当作已确认的文献错误。修正细节、浏览器观察和剩余视觉差异见 [V1 Frontend UI Corrections](v1_frontend_ui_corrections.md)。
+
+## 22. V1 History 删除与 Report prototype 对齐
+
+Home／History 现在有紧凑行与手动 Trash button。点击先打开确认 dialog；真正删除由带 Session CSRF token 的 POST 请求执行。`backend/report_store.py:delete_record()` 在同一 MySQL transaction 中先删 `CheckingReport`，再删当前账户的 `CheckingRecord`，因为真实外键没有 cascade。删除末页最后一条后，History 会跳回有效页码。Report 底部的冗余 Matching/Crossref 列表已从网页移除，后端结果和 O2 Finding 不受影响。详情卡及 Summary 的布局参考原始 APA7／IEEE HTML prototype，Review State 仍由真实 Report JSON 决定。完整流程与限制见 [V1 History Delete and Report UI](v1_history_delete_report_ui.md)。
