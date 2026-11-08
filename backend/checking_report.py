@@ -163,11 +163,21 @@ def build_checking_report(parsing, matching, consistency, verification, textual,
                 VerificationStatus.API_UNAVAILABLE: "Crossref verification was unavailable in this check.",
                 VerificationStatus.INSUFFICIENT_EVIDENCE: "This reference lacks enough reliable data for Crossref verification.",
             }[item.status]
+            if item.reason == "uncertain_reference_boundary":
+                explanation = "The reference boundary is uncertain, so its details were not sent to Crossref."
+            elif item.reason in ("reference_source_type_unresolved", "journal_source_type_uncertain"):
+                explanation = "The reference type could not be identified reliably for Crossref verification."
+            elif item.reason == "search_requires_title_author_year_and_journal":
+                explanation = "A Crossref search needs a reliable title, author, year and journal name."
+            elif item.reason in ("doi_record_lacks_comparable_metadata", "search_records_lack_identifying_metadata"):
+                explanation = "The Crossref response did not contain enough comparable information."
             if item.reason == "crossref_request_budget_exhausted":
                 explanation = "The Crossref request limit for this check was reached; this reference was not verified."
             elif item.reason == "crossref_rate_limited":
                 explanation = "Crossref rate limited this check; this reference was not verified."
-            add("O2", f"CROSSREF_{item.status.value}", "UNVERIFIED", (),
+            issue_type = ("CROSSREF_REFERENCE_UNCERTAIN" if item.reason == "uncertain_reference_boundary"
+                          else f"CROSSREF_{item.status.value}")
+            add("O2", issue_type, "UNVERIFIED", (),
                 (item.reference_id,), item.source_spans, references[item.reference_id].raw_text,
                 explanation, "Review the original source if verification is needed.")
 

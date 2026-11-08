@@ -125,6 +125,35 @@ def test_crossref_request_limit_has_distinct_unverified_finding_explanation():
     assert "not verified" in finding["explanation"].lower()
 
 
+@pytest.mark.parametrize("status,reason,expected_type,expected_text", [
+    (VerificationStatus.INSUFFICIENT_EVIDENCE, "uncertain_reference_boundary",
+     "CROSSREF_REFERENCE_UNCERTAIN", "boundary is uncertain"),
+    (VerificationStatus.INSUFFICIENT_EVIDENCE, "reference_source_type_unresolved",
+     "CROSSREF_INSUFFICIENT_EVIDENCE", "type could not be identified"),
+    (VerificationStatus.INSUFFICIENT_EVIDENCE, "search_requires_title_author_year_and_journal",
+     "CROSSREF_INSUFFICIENT_EVIDENCE", "title, author, year and journal"),
+    (VerificationStatus.NOT_FOUND, "crossref_record_not_found",
+     "CROSSREF_NOT_FOUND", "did not return a matching record"),
+    (VerificationStatus.API_UNAVAILABLE, "crossref_unavailable",
+     "CROSSREF_API_UNAVAILABLE", "unavailable"),
+])
+def test_crossref_report_explains_actual_unverified_condition(
+        status, reason, expected_type, expected_text):
+    parsed, matching, consistency, textual = _parsed(
+        ["Prior work [1] supports this.", "References",
+         '[1] A. Lee, "First work," Journal of Tests, vol. 8, pp. 12-19, 2022.'])
+    entry = parsed.reference_entries[0]
+    attempted = status is VerificationStatus.NOT_FOUND
+    verification = CrossrefVerificationResult(parsed.document.document_id, (
+        ReferenceVerification(entry.reference_id, status, VerificationPath.DOI,
+                              attempted, (), (), entry.source_spans, reason),))
+    report = _build(parsed, matching, consistency, textual, verification)
+    finding = next(item for item in report["findings"] if item["issue_type"] == expected_type)
+    assert finding["state"] == "UNVERIFIED"
+    assert expected_text in finding["explanation"]
+    assert report["verification"][0]["reason"] == reason
+
+
 def test_missing_source_evidence_downgrades_confirmed_finding():
     parsed, matching, consistency, textual = _parsed(["Prior work [1] supports this."])
     original = consistency.findings[0]

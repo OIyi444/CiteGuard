@@ -42,7 +42,8 @@ test("Saved report reuses the renderer and Back returns to History", () => {
     }
     assert.equal(get("report-view").hidden, false);
     assert.equal(get("report-document").textContent, "saved.pdf");
-    assert.equal(get("report-save-status").textContent, "Report saved to your account.");
+    assert.equal(get("report-save-status").textContent, "");
+    assert.equal(get("report-save-status").hidden, true);
     get("report-back").click();
     assert.equal(navigation, "/history");
 });

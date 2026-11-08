@@ -1,6 +1,7 @@
 """Protected Step 8 check route; legacy /upload keeps its old contract."""
 
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import Mock, patch
 from zipfile import ZIP_DEFLATED, ZipFile
 import zlib
@@ -137,6 +138,22 @@ def test_check_route_runs_one_structured_pass_and_returns_report_for_storage(cli
     database.assert_not_called()
     assert save.call_args.args[1:] == (7, report)
     crossref.assert_called_once()
+
+
+@pytest.mark.parametrize("name,selected", [("example 01.docx", "apa7"),
+                                         ("example 02.docx", "ieee")])
+def test_clear_style_mismatch_stays_on_upload_without_crossref_or_save(client, name, selected):
+    _sign_in(client)
+    manual = Path(__file__).resolve().parents[1] / "tools" / "manual_test" / name
+    with patch("app.save_report") as save, patch(
+            "backend.checking_pipeline.verify_references") as crossref:
+        response = _post(client, manual.read_bytes(), name, selected)
+    assert response.status_code == 422
+    assert set(response.get_json()) == {"message"}
+    assert "Citation Style Mismatch" in response.get_json()["message"]
+    assert "Please choose" in response.get_json()["message"]
+    save.assert_not_called()
+    crossref.assert_not_called()
 
 
 def test_legacy_upload_response_contract_is_unchanged(client):

@@ -539,7 +539,6 @@ button, select {
 .report-summary-card strong { font-size: 25px; line-height: 1.1; }
 .report-summary-card .report-summary-content > span { font-size: 13px; font-weight: 700; }
 .report-summary-card small { color: #627898; font-size: 11.5px; }
-.report-processing { margin: 13px 0 22px; color: #627898; font-size: 13px; }
 
 .report-content {
     display: grid;
@@ -564,7 +563,7 @@ button, select {
 .finding-columns, .finding-select {
     display: grid;
     /* 中间列可缩小并截短预览；两侧保留可读宽度和完整的状态文字。 */
-    grid-template-columns: minmax(6rem, .8fr) minmax(0, 2.8fr) minmax(8rem, 1fr);
+    grid-template-columns: minmax(6rem, .8fr) minmax(0, 2.8fr) minmax(8.5rem, 1fr);
     gap: 10px;
 }
 .finding-columns {
@@ -578,6 +577,7 @@ button, select {
     letter-spacing: .04em;
     text-transform: uppercase;
 }
+.finding-columns span:last-child { text-align: center; }
 #report-findings { margin: 0; padding: 0; list-style: none; }
 #report-findings li { border-bottom: 1px solid #e6edf7; }
 .finding-select {
@@ -599,7 +599,7 @@ button, select {
 .finding-o1 { background: #c62c33; }
 .finding-o2 { background: #bd7000; }
 .finding-excerpt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #627898; font-weight: 400; text-transform: none; }
-.finding-state { align-self: center; justify-self: end; padding: 5px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.finding-state { align-self: center; justify-self: center; padding: 5px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .state-confirmed { color: #a22828; background: #fde7e7; }
 .state-review_required { color: #805500; background: #fff0c7; }
 .state-unverified { color: #315d9c; background: #e4efff; }
@@ -627,9 +627,6 @@ button, select {
 .report-explanation { margin-top: 17px; padding: 12px 13px; border: 1px solid #dbeaff; border-radius: 8px; background: #edf6ff; color: #3f5d82; }
 .report-explanation h3 { margin: 0 0 4px; color: #1265df; }
 .report-explanation p { margin: 0; font-size: 12px; }
-.report-notice { margin: 0 0 18px; padding: 12px 16px; border-radius: 6px; background: #fff5df; color: #614911; }
-.report-notice p { margin: 0; line-height: 1.5; }
-.report-notice ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.5; }
 
 .account-main {
     width: min(1360px, calc(100% - 48px));

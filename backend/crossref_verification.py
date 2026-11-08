@@ -307,6 +307,9 @@ def verify_references(result: ParsingResult, *, contact_email: str | None = None
                 entry.reference_id, status, path, attempted, tuple(dois),
                 tuple(comparisons), entry.source_spans, reason, http_status))
 
+        if entry.segmentation_status is not SegmentationStatus.CONFIDENT:
+            outcome(VerificationStatus.INSUFFICIENT_EVIDENCE, reason="uncertain_reference_boundary")
+            continue
         if (parsed is None or parsed.source_type is SourceType.UNRESOLVED
                 or parsed.source_type_status is SourceTypeStatus.UNRESOLVED):
             outcome(VerificationStatus.INSUFFICIENT_EVIDENCE,
@@ -319,10 +322,6 @@ def verify_references(result: ParsingResult, *, contact_email: str | None = None
             outcome(VerificationStatus.INSUFFICIENT_EVIDENCE,
                     reason="journal_source_type_uncertain")
             continue
-        if entry.segmentation_status is not SegmentationStatus.CONFIDENT:
-            outcome(VerificationStatus.INSUFFICIENT_EVIDENCE, reason="uncertain_reference_boundary")
-            continue
-
         doi = _doi(_present(parsed.doi))
         if doi:
             path = VerificationPath.DOI

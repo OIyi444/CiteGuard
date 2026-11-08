@@ -6,6 +6,7 @@
 from datetime import datetime
 
 from .checking_report import build_checking_report
+from .citation_style_validation import validate_citation_style
 from .citation_reference_consistency import check_consistency
 from .citation_reference_matching import match_citations
 from .crossref_verification import verify_references
@@ -26,6 +27,7 @@ def check_document(data: bytes, filename: str, citation_style: CitationStyle,
     """
 
     parsed = process_document(data, filename, citation_style, document_id)
+    validate_citation_style(parsed)
     matching = match_citations(parsed)
     consistency = check_consistency(parsed, matching)
     textual = check_textual_rules(parsed, matching)

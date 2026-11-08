@@ -10,13 +10,11 @@ const reportStyle = document.getElementById("report-style");
 const reportChecked = document.getElementById("report-checked");
 const reportFileIcon = document.getElementById("report-file-icon");
 const reportTotal = document.getElementById("report-total");
-const reportStatus = document.getElementById("report-status");
-const reportNotice = document.getElementById("report-notice");
-const reportProcessingHelp = document.getElementById("report-processing-help");
-const reportDiagnostics = document.getElementById("report-diagnostics");
 const reportCounts = document.getElementById("report-counts");
 const reportFindings = document.getElementById("report-findings");
 const reportDetail = document.getElementById("report-detail");
+const objectiveLabels = {O1: "Citation–Reference Consistency", O2: "Matching and Verification",
+    O3: "Textual Rules"};
 function sourceLocation(source) {
     return source.page_number ? `page ${source.page_number}` :
         source.paragraph_index != null ? `paragraph ${source.paragraph_index + 1}` : "document";
@@ -31,13 +29,33 @@ function findingLabel(finding) {
     const labels = {
         CROSSREF_NOT_FOUND: "Crossref record not found",
         CROSSREF_API_UNAVAILABLE: "Crossref unavailable",
-        CROSSREF_INSUFFICIENT_EVIDENCE: "Crossref could not verify",
+        CROSSREF_INSUFFICIENT_EVIDENCE: "Insufficient reference data",
+        CROSSREF_REFERENCE_UNCERTAIN: "Reference boundary uncertain",
         CROSSREF_POSSIBLE_MISMATCH: "Possible Crossref difference",
         CITATION_REFERENCE_UNCERTAIN: "Possible citation–reference match",
     };
-    return labels[finding.issue_type] || finding.issue_type.split("_").map(word =>
+    return finding.displayTitle || labels[finding.issue_type] || finding.issue_type.split("_").map(word =>
         word === "IEEE" || word === "APA" ? word :
             word.charAt(0) + word.slice(1).toLowerCase()).join(" ");
+}
+
+function findingForDisplay(finding, verification) {
+    // 使用已储存的 Verification reason；旧 Saved Report 只改显示文字，不修改 JSON。
+    if (finding.issue_type !== "CROSSREF_INSUFFICIENT_EVIDENCE") return finding;
+    const item = verification.find(value => value.reference_id === finding.reference_ids[0]);
+    const copy = {
+        uncertain_reference_boundary: ["Reference boundary uncertain",
+            "The reference boundary is uncertain, so its details were not sent to Crossref."],
+        reference_source_type_unresolved: ["Reference type unclear",
+            "The reference type could not be identified reliably for Crossref verification."],
+        journal_source_type_uncertain: ["Reference type unclear",
+            "The reference type could not be identified reliably for Crossref verification."],
+        search_requires_title_author_year_and_journal: ["Insufficient reference data",
+            "A Crossref search needs a reliable title, author, year and journal name."],
+    }[item?.reason];
+    return copy ? {...finding, displayTitle: copy[0], explanation:
+        finding.explanation.startsWith("This reference lacks enough reliable data") ?
+            copy[1] : finding.explanation} : finding;
 }
 
 function findingState(state) {
@@ -54,8 +72,7 @@ function renderFindingDetail(finding) {
     body.className = "report-detail-body";
     const category = document.createElement("p");
     category.className = "finding-category";
-    category.textContent = `${finding.objective} · ${finding.objective === "O1" ? "Citation–Reference consistency" :
-        finding.objective === "O2" ? "Matching and verification" : "Textual rules"}`;
+    category.textContent = objectiveLabels[finding.objective] || finding.objective;
     const title = document.createElement("h2");
     title.textContent = findingLabel(finding);
     const state = document.createElement("span");
@@ -87,28 +104,13 @@ function renderFindingDetail(finding) {
     explanationLabel.textContent = "Short explanation";
     explanationCard.append(explanationLabel, explanation);
     body.append(explanationCard);
-    if (finding.review_action) {
-        const action = document.createElement("p");
-        action.textContent = `Next step: ${finding.review_action}`;
-        body.append(action);
-    }
-    if (finding.citation_ids.length || finding.reference_ids.length || finding.evidence.length) {
-        const technical = document.createElement("details");
-        const summary = document.createElement("summary");
-        summary.textContent = "Technical evidence";
-        const values = document.createElement("p");
-        values.textContent = [...finding.citation_ids, ...finding.reference_ids,
-            ...finding.evidence].join(", ");
-        technical.append(summary, values);
-        body.append(technical);
-    }
     reportDetail.append(panelHeading, body);
 }
 
 function renderReport(report, saveMessage = "", saved = true) {
-    reportSaveStatus.textContent = saveMessage;
-    reportSaveStatus.hidden = !saveMessage;
-    reportSaveStatus.className = saved ? "report-save-status" : "report-save-status save-failed";
+    reportSaveStatus.textContent = saved ? "" : saveMessage;
+    reportSaveStatus.hidden = saved || !saveMessage;
+    reportSaveStatus.className = "report-save-status save-failed";
     reportDocument.textContent = report.document.filename;
     reportMeta.textContent = report.document.page_count == null ?
         report.document.document_type : `${report.document.document_type} · ${report.document.page_count} page(s)`;
@@ -117,30 +119,12 @@ function renderReport(report, saveMessage = "", saved = true) {
     reportFileIcon.textContent = report.document.document_type;
     reportFileIcon.className = "report-file-icon file-" +
         report.document.document_type.toLowerCase();
-    reportStatus.textContent = `Processing: ${report.document.processing_status}; References: ${report.document.reference_region_status}`;
-    const diagnostics = report.diagnostics || [];
-    const partial = report.document.processing_status === "PARTIAL";
-    const uncertain = report.summary.review_required_findings || report.summary.unverified_items;
-    reportNotice.hidden = !partial && !diagnostics.length && !uncertain;
-    reportProcessingHelp.textContent = partial ?
-        "Some document text could not be checked reliably. Results cover the available text only; use the notes below. Manual review of the original document is needed. Review required and unverified results are not confirmed errors." :
-        uncertain ? "Some results need manual review. Review required and unverified results are not confirmed errors." :
-        "Processing notes for this document:";
-    reportDiagnostics.replaceChildren();
-    for (const diagnostic of diagnostics) {
-        const item = document.createElement("li");
-        item.textContent = diagnostic.message;
-        reportDiagnostics.append(item);
-    }
-    reportDiagnostics.hidden = !diagnostics.length;
     reportTotal.textContent = report.findings.length + " findings · " +
         report.summary.confirmed_issues + " confirmed · " +
         report.summary.review_required_findings + " review required · " +
         report.summary.unverified_items + " could not verify";
     reportCounts.replaceChildren();
-    for (const [objective, label] of [["O1", "Citation–Reference consistency"],
-                                      ["O2", "Matching and verification"],
-                                      ["O3", "Textual rules"]]) {
+    for (const [objective, label] of Object.entries(objectiveLabels)) {
         const row = report.summary.by_objective[objective];
         const card = document.createElement("div");
         const icon = document.createElement("span");
@@ -153,7 +137,7 @@ function renderReport(report, saveMessage = "", saved = true) {
         const count = document.createElement("strong");
         count.textContent = String(row.confirmed + row.review_required + row.unverified);
         const heading = document.createElement("span");
-        heading.textContent = `${objective} · ${label}`;
+        heading.textContent = label;
         const detail = document.createElement("small");
         detail.textContent = `${row.confirmed} confirmed · ${row.review_required} review · ${row.unverified} unverified`;
         content.append(count, heading, detail);
@@ -162,7 +146,8 @@ function renderReport(report, saveMessage = "", saved = true) {
     }
     reportFindings.replaceChildren();
     const buttons = [];
-    for (const finding of report.findings) {
+    for (const original of report.findings) {
+        const finding = findingForDisplay(original, report.verification || []);
         const item = document.createElement("li");
         const button = document.createElement("button");
         button.type = "button";
@@ -178,7 +163,8 @@ function renderReport(report, saveMessage = "", saved = true) {
         if (finding.excerpt) {
             const excerpt = document.createElement("small");
             excerpt.className = "finding-excerpt";
-            excerpt.textContent = finding.excerpt;
+            excerpt.textContent = finding.excerpt.length > 110 ?
+                `${finding.excerpt.slice(0, 107)}…` : finding.excerpt;
             label.append(excerpt);
         }
         const dot = document.createElement("span");

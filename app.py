@@ -20,6 +20,7 @@ from db import get_connection
 from document_extraction import ExtractionError, MAX_FILE_BYTES, extract_document
 from backend.document_processing import process_document
 from backend.checking_pipeline import check_document
+from backend.citation_style_validation import CitationStyleMismatch
 from backend.report_store import AccountNotFound, save_report
 from backend.parsing.enums import CitationStyle
 from backend.utils.email import is_valid_email
@@ -309,6 +310,8 @@ def check_uploaded_document():
                            saved=True, check_id=check_id)
         response.headers["Cache-Control"] = "no-store"
         return response
+    except CitationStyleMismatch as error:
+        return jsonify(message=str(error)), 422
     except _UploadRejected as error:
         return jsonify(message=error.message), error.status
     except RequestEntityTooLarge:

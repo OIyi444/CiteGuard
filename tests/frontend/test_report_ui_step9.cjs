@@ -33,11 +33,11 @@ class Element {
 function loadHomeScript() {
     const ids = ["document", "dropzone", "formats-message", "selection-message", "selected-file",
         "upload-error", "citation-style", "upload-feedback", "check-button", "upload-csrf",
-        "report-panel", "report-view", "home-main", "report-document", "report-status",
+        "report-panel", "report-view", "home-main", "report-document",
         "report-counts", "report-findings",
         "report-finding-list", "report-detail", "report-back", "report-title", "report-meta",
         "report-style", "report-checked", "report-file-icon", "report-total",
-        "report-save-status", "report-notice", "report-processing-help", "report-diagnostics"];
+        "report-save-status"];
     const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
     elements["report-view"].hidden = true;
     elements["report-panel"].hidden = true;
@@ -89,12 +89,14 @@ test("Report switches from Home, shows source-backed findings and safe text", ()
     vm.runInContext("renderReport(sampleReport)", context);
     assert.equal(elements["home-main"].hidden, true);
     assert.equal(elements["report-view"].hidden, false);
-    assert.match(elements["report-counts"].textContent, /O1/);
-    assert.match(elements["report-counts"].textContent, /O2/);
-    assert.match(elements["report-counts"].textContent, /O3/);
+    assert.match(elements["report-counts"].textContent, /Citation–Reference Consistency/);
+    assert.match(elements["report-counts"].textContent, /Matching and Verification/);
+    assert.match(elements["report-counts"].textContent, /Textual Rules/);
+    assert.doesNotMatch(elements["report-counts"].textContent, /\bO[123]\b/);
     assert.equal(elements["report-findings"].children.length, 2);
     assert.match(elements["report-detail"].textContent, /<img src=x onerror=alert\(1\)>/);
     assert.match(elements["report-detail"].textContent, /paragraph 1/);
+    assert.doesNotMatch(elements["report-detail"].textContent, /\bO[123]\b|Technical evidence|Next step:/);
     assert.ok(!created.includes("img"));
     elements["report-findings"].children[1].children[0].click();
     assert.match(elements["report-detail"].textContent, /Review this possible match/);
@@ -141,18 +143,15 @@ test("Repeated findings show distinct original excerpts and concise page labels"
     assert.ok(!created.includes("img"));
 });
 
-test("PARTIAL processing explains skipped content and keeps diagnostics visible", () => {
+test("PARTIAL diagnostics remain in report data without a generic banner", () => {
     const {elements, context} = loadHomeScript();
     context.sampleReport = {...report,
         document: {...report.document, processing_status: "PARTIAL"},
         diagnostics: [{severity: "WARNING", code: "READING_ORDER_UNCERTAIN",
             message: "Reading order on page 2 is uncertain."}]};
     vm.runInContext("renderReport(sampleReport)", context);
-    assert.equal(elements["report-notice"].hidden, false);
-    assert.match(elements["report-processing-help"].textContent, /could not be checked reliably/i);
-    assert.match(elements["report-processing-help"].textContent, /manual review/i);
-    assert.match(elements["report-diagnostics"].textContent, /Reading order on page 2 is uncertain/);
-    assert.match(elements["report-processing-help"].textContent, /not confirmed errors/i);
+    assert.equal(elements["report-notice"], undefined);
+    assert.equal(context.sampleReport.diagnostics[0].code, "READING_ORDER_UNCERTAIN");
 });
 
 test("Report keeps backend matching and Crossref data without a redundant results list", () => {
@@ -195,14 +194,31 @@ test("Long Crossref text keeps a visible unverified state and changes the detail
     ]};
     vm.runInContext("renderReport(sampleReport)", context);
     const second = elements["report-findings"].children[1].children[0];
+    assert.ok(second.children[1].children[0].textContent.length <= 110);
     assert.match(second.textContent, /Could not verify/);
     assert.equal(second.children[2].className, "finding-state state-unverified");
     second.click();
     assert.match(elements["report-detail"].textContent, /Crossref record not found/);
     assert.match(elements["report-detail"].textContent, /Reference-list text/);
     assert.match(elements["report-detail"].textContent, /not return a matching record/);
+    assert.match(elements["report-detail"].textContent, /very-long-id/);
     assert.equal(second["aria-pressed"], "true");
     assert.equal(elements["report-findings"].children[0].children[0]["aria-pressed"], "false");
+});
+
+test("Older saved Crossref findings use their stored reason without changing JSON", () => {
+    const {elements, context} = loadHomeScript();
+    const original = {...report.findings[1], issue_type: "CROSSREF_INSUFFICIENT_EVIDENCE",
+        state: "UNVERIFIED", citation_ids: [], reference_ids: ["ref000001"],
+        explanation: "This reference lacks enough reliable data for Crossref verification."};
+    context.sampleReport = {...report, findings: [original], verification: [
+        {reference_id: "ref000001", status: "INSUFFICIENT_EVIDENCE",
+            reason: "uncertain_reference_boundary", attempted: false}]};
+    vm.runInContext("renderReport(sampleReport)", context);
+    assert.match(elements["report-findings"].textContent, /Reference boundary uncertain/);
+    assert.match(elements["report-detail"].textContent, /not sent to Crossref/);
+    assert.doesNotMatch(elements["report-detail"].textContent, /Technical evidence|Next step:/);
+    assert.equal(context.sampleReport.findings[0].explanation, original.explanation);
 });
 
 test("Check submits the selected file, style and CSRF token, then shows the report", async () => {
@@ -247,6 +263,19 @@ test("Failed check keeps Home visible and displays the server error", async () =
     assert.equal(elements["check-button"].disabled, false);
 });
 
+test("Style mismatch message stays on Home and no Report is rendered", async () => {
+    const {elements, context} = loadHomeScript();
+    context.sampleFile = {name: "ieee-paper.docx", size: 120};
+    vm.runInContext("chooseFile(sampleFile)", context);
+    elements["citation-style"].value = "apa7";
+    context.fetch = async () => ({ok: false, status: 422, json: async () => ({
+        message: "Citation Style Mismatch: The uploaded document appears to use IEEE referencing, but APA 7th Edition was selected. Please choose the appropriate citation style and try again."})});
+    await elements["check-button"].listeners.click();
+    assert.match(elements["upload-feedback"].textContent, /Citation Style Mismatch/);
+    assert.equal(elements["report-view"].hidden, true);
+    assert.equal(elements["home-main"].hidden, false);
+});
+
 test("Completed check with failed save keeps its report and shows the warning", async () => {
     const {elements, context} = loadHomeScript();
     context.sampleFile = {name: "paper.docx", size: 120};
@@ -270,7 +299,8 @@ test("Empty PARTIAL report does not claim that citation problems are absent", ()
                     {confirmed: 0, review_required: 0, unverified: 0}]))}};
     context.sampleReport = partial;
     vm.runInContext("renderReport(sampleReport)", context);
-    assert.match(elements["report-status"].textContent, /PARTIAL/);
+    assert.equal(elements["report-status"], undefined);
+    assert.equal(context.sampleReport.document.processing_status, "PARTIAL");
     assert.match(elements["report-findings"].textContent, /available evidence/);
     assert.doesNotMatch(elements["report-findings"].textContent, /no citation problems/i);
     assert.equal(elements["report-crossref"], undefined);
