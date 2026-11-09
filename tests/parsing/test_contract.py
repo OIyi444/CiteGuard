@@ -1,6 +1,8 @@
 """Behavioural checks for the proposed Step 0 contract."""
 
 from dataclasses import replace
+from typing import get_type_hints
+from unittest.mock import patch
 
 import pytest
 
@@ -54,6 +56,20 @@ def test_valid_result_and_whitespace_provenance():
     assert block.analysis_text == "Café x"
     assert block.offset_map.origins[4].source_spans == (SourceSpan("b1", 4, 6),)
     assert block.offset_map.origins[0].source_spans == (SourceSpan("b1", 0, 1),)
+
+
+def test_repeated_validation_reuses_dataclass_type_hints():
+    """Repeated pipeline validation must not resolve the same annotations per character."""
+    from backend.parsing import validation
+
+    result = fixture()
+    with patch.object(validation, "get_type_hints", wraps=get_type_hints) as resolve:
+        validate_parsing_result(result)
+        validate_parsing_result(result)
+    assert resolve.call_count <= 20
+
+    invalid(replace(result, text_blocks=(replace(result.text_blocks[0], raw_text=1),)),
+            "raw_text: expected str")
 
 
 @pytest.mark.parametrize("field,items,pattern", [

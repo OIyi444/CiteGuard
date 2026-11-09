@@ -33,7 +33,7 @@ CiteGuard/
 └── requirements.txt
 ```
 
-内部 Python import 使用 `backend.*`。`CiteGuard` 产品名称、项目目录和 MySQL 名称没有改动。请先阅读 [Backend Developer Guide](docs/BACKEND_DEVELOPER_GUIDE.md) 理解处理流程；[Step 10 MySQL History Guide](docs/step10_mysql_history.md) 说明保存、重开和权限；[Known Issues](docs/KNOWN_ISSUES.md) 记录暂缓问题；[Future Enhancements](docs/FUTURE_ENHANCEMENTS.md) 只记录以后可能考虑的功能。
+内部 Python import 使用 `backend.*`。`CiteGuard` 产品名称、项目目录和 MySQL 名称没有改动。请先阅读 [Backend Developer Guide](docs/BACKEND_DEVELOPER_GUIDE.md) 理解处理流程；[Step 10 MySQL History Guide](docs/step10_mysql_history.md) 说明保存、重开和权限；[V1 Performance and Matching Review](docs/V1_PERFORMANCE_MATCHING_CROSSREF_REVIEW.md) 保留上一阶段的实测；[V1 Crossref, PDF and Report Review](docs/V1_CROSSREF_PDF_REFERENCE_REPORT_REVIEW.md) 记录随后完成的修正与证据；[Known Issues](docs/KNOWN_ISSUES.md) 记录暂缓问题；[Future Enhancements](docs/FUTURE_ENHANCEMENTS.md) 只记录以后可能考虑的功能。
 
 ## Dependencies（依赖）
 
@@ -43,7 +43,7 @@ CiteGuard/
 & 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m pip install -r requirements.txt -r requirements-dev.txt
 ```
 
-这个绝对路径仅适用于当前 Windows 电脑。PyMuPDF 的最终发布许可选择尚需单独确认；当前开发测试不等于已完成部署许可评估。
+这个绝对路径仅适用于当前 Windows 电脑。先参考 [`.env.example`](.env.example) 在本机填写 `.env`；模板没有密码或 API secret，实际 `.env` 不要提交。PyMuPDF 的最终发布许可选择尚需单独确认；当前开发测试不等于已完成部署许可评估。
 
 ## Running CiteGuard Locally (Windows PowerShell)
 

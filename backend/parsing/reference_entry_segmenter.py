@@ -50,12 +50,29 @@ def _wrapped_apa_start(pieces: tuple[ReferenceTextUnit, ...], index: int) -> boo
     """作者列表与日期跨行时向后检查，避免把一个 ReferenceEntry 拆开。"""
 
     first = pieces[index].text
-    if not first or not _APA_AUTHOR.match(first):
+    if not first:
+        return False
+    if first[0].isupper() and first.endswith(".") and not _APA_AUTHOR.match(first):
+        # 机构作者与日期可能在同一个 PDF block 被拆成多条短行。
+        # 只在该来源 block 内找日期，避免借用下一条文献的日期。
+        combined = first
+        for part in pieces[index + 1:index + 6]:
+            if part.span.block_id != pieces[index].span.block_id:
+                break
+            combined += " " + part.text.strip()
+            if _APA_DATE.search(combined):
+                return True
+        return False
+    if not _APA_AUTHOR.match(first):
         return False
     combined = first
     for following in pieces[index + 1:]:
         text = following.text.strip()
-        if not (text.startswith("(") or text.startswith("&") or _APA_AUTHOR.match(text)):
+        continued_initials_and_date = bool(first.rstrip().endswith(",")
+                                           and re.match(r"^[A-Z](?:\.\s*[A-Z])*\.\s*\(", text)
+                                           and _APA_DATE.search(text))
+        if not (text.startswith("(") or text.startswith("&") or _APA_AUTHOR.match(text)
+                or continued_initials_and_date):
             break
         combined += " " + text
         if _apa_start_strength(combined) == 2:
@@ -222,15 +239,24 @@ def segment_reference_entries(extraction: DocumentExtractionResult, region: Refe
         else:
             continued_author_list = bool(active and active[-1].text.rstrip().endswith((",", "&")))
             strength = 0 if continued_author_list else _apa_start_strength(text)
+            if (active and strength and piece.block.source_location.file_type is DocumentFormat.PDF
+                    and not _APA_DATE.search(" ".join(item.text for item in active))
+                    and not active[-1].text.rstrip().endswith((".", "!", "?"))):
+                # 作者名单可跨 PDF block；未出现日期且尚未收束时保守地视为续行。
+                strength = 0
+                confident = False
             if not strength and not continued_author_list and _APA_ORG_MISSING_PERIOD.match(text):
                 strength = 1
             if active and strength == 1:
                 # 弱 entry 起点还需独立 block 与前一条完整的证据，避免拆开续行。
                 previous = active[-1].text.rstrip()
                 separate_block = piece.span.block_id != active[-1].span.block_id
+                wrapped_url_end = (previous.endswith("/")
+                                   and any("http" in item.text for item in active[-3:]))
                 complete_previous = (bool(_APA_DATE.search(active[0].text))
                                      and (previous.endswith((".", "!", "?"))
-                                          or bool(re.search(r"https?://\S+$", previous))))
+                                          or bool(re.search(r"https?://\S+$", previous))
+                                          or wrapped_url_end))
                 if not separate_block or not complete_previous:
                     confident = False
                     strength = 0

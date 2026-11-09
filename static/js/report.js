@@ -15,6 +15,9 @@ const reportFindings = document.getElementById("report-findings");
 const reportDetail = document.getElementById("report-detail");
 const objectiveLabels = {O1: "Citation–Reference Consistency", O2: "Matching and Verification",
     O3: "Textual Rules"};
+// Crossref 未能核实本身不是学生可修改的引用错误；原始 finding 仍保存在 Report JSON。
+const hiddenCrossrefTypes = new Set(["CROSSREF_NOT_FOUND", "CROSSREF_API_UNAVAILABLE",
+    "CROSSREF_INSUFFICIENT_EVIDENCE", "CROSSREF_REFERENCE_UNCERTAIN", "CROSSREF_AMBIGUOUS"]);
 function sourceLocation(source) {
     return source.page_number ? `page ${source.page_number}` :
         source.paragraph_index != null ? `paragraph ${source.paragraph_index + 1}` : "document";
@@ -27,10 +30,6 @@ function sourceLocations(sources) {
 
 function findingLabel(finding) {
     const labels = {
-        CROSSREF_NOT_FOUND: "Crossref record not found",
-        CROSSREF_API_UNAVAILABLE: "Crossref unavailable",
-        CROSSREF_INSUFFICIENT_EVIDENCE: "Insufficient reference data",
-        CROSSREF_REFERENCE_UNCERTAIN: "Reference boundary uncertain",
         CROSSREF_POSSIBLE_MISMATCH: "Possible Crossref difference",
         CITATION_REFERENCE_UNCERTAIN: "Possible citation–reference match",
     };
@@ -39,31 +38,33 @@ function findingLabel(finding) {
             word.charAt(0) + word.slice(1).toLowerCase()).join(" ");
 }
 
-function findingForDisplay(finding, verification) {
-    // 使用已储存的 Verification reason；旧 Saved Report 只改显示文字，不修改 JSON。
-    if (finding.issue_type !== "CROSSREF_INSUFFICIENT_EVIDENCE") return finding;
-    const item = verification.find(value => value.reference_id === finding.reference_ids[0]);
-    const copy = {
-        uncertain_reference_boundary: ["Reference boundary uncertain",
-            "The reference boundary is uncertain, so its details were not sent to Crossref."],
-        reference_source_type_unresolved: ["Reference type unclear",
-            "The reference type could not be identified reliably for Crossref verification."],
-        journal_source_type_uncertain: ["Reference type unclear",
-            "The reference type could not be identified reliably for Crossref verification."],
-        search_requires_title_author_year_and_journal: ["Insufficient reference data",
-            "A Crossref search needs a reliable title, author, year and journal name."],
-    }[item?.reason];
-    return copy ? {...finding, displayTitle: copy[0], explanation:
-        finding.explanation.startsWith("This reference lacks enough reliable data") ?
-            copy[1] : finding.explanation} : finding;
-}
-
 function findingState(state) {
     return {CONFIRMED: "Confirmed issue", REVIEW_REQUIRED: "Review required",
         UNVERIFIED: "Could not verify"}[state] || state;
 }
 
-function renderFindingDetail(finding) {
+function findingTag(finding, report) {
+    const tags = {
+        MISSING_REFERENCE: ["No exact match", "consistency"],
+        UNCITED_REFERENCE: ["Not cited", "consistency"],
+        DUPLICATE_REFERENCE: ["Duplicate", "consistency"],
+        CROSSREF_POSSIBLE_MISMATCH: ["Crossref differ", "matching"],
+    };
+    if (tags[finding.issue_type]) return tags[finding.issue_type];
+    if (finding.issue_type === "CITATION_REFERENCE_UNCERTAIN") {
+        const candidate = (report.matching || []).find(item =>
+            finding.citation_ids.includes(item.citation_id));
+        const progressive = /^(?:accent_folded_|recognised_particle_|organisation_initialism_)/
+            .test(candidate?.reason || "");
+        return finding.reference_ids.length === 1 && progressive ?
+            ["Likely match", "matching"] : ["Possible match", "matching"];
+    }
+    if (finding.objective === "O3") return ["Rule flagged", "style"];
+    if (finding.issue_type === "NUMBERING_CONFLICT") return ["Numbering conflict", "consistency"];
+    return ["Could not verify", "unverified"];
+}
+
+function renderFindingDetail(finding, report) {
     reportDetail.replaceChildren();
     const panelHeading = document.createElement("div");
     panelHeading.className = "report-detail-heading";
@@ -75,28 +76,93 @@ function renderFindingDetail(finding) {
     category.textContent = objectiveLabels[finding.objective] || finding.objective;
     const title = document.createElement("h2");
     title.textContent = findingLabel(finding);
-    const state = document.createElement("span");
-    state.className = `finding-state state-${finding.state.toLowerCase()}`;
-    state.textContent = findingState(finding.state);
+    const tag = document.createElement("span");
+    const [tagText, tagTone] = findingTag(finding, report);
+    tag.className = `finding-tag tag-${tagTone}`;
+    tag.textContent = tagText;
     const location = document.createElement("p");
     location.className = "report-detail-location";
-    location.textContent = `Source: ${sourceLocations(finding.source_locations)}`;
+    location.textContent = `Source: ${sourceLocations(finding.source_locations)} · ${findingState(finding.state)}`;
     const explanation = document.createElement("p");
     explanation.textContent = finding.explanation;
-    body.append(category, title, state, location);
-    if (finding.rule_id) {
-        const rule = document.createElement("p");
-        rule.textContent = `Rule: ${finding.rule_id}`;
-        body.append(rule);
+    body.append(category, title, tag, location);
+
+    function evidenceSection(label, value, where = "") {
+        if (!value) return;
+        const heading = document.createElement("h3");
+        heading.textContent = label;
+        body.append(heading);
+        if (where) {
+            const place = document.createElement("small");
+            place.className = "report-evidence-location";
+            place.textContent = where;
+            body.append(place);
+        }
+        const card = document.createElement("blockquote");
+        // 保存的原文和 Crossref metadata 只能作为 textContent，不能解释为 HTML。
+        card.textContent = value;
+        body.append(card);
     }
-    if (finding.excerpt) {
-        const evidenceLabel = document.createElement("h3");
-        evidenceLabel.textContent = finding.citation_ids.length ? "In-text citation" :
-            finding.reference_ids.length ? "Reference-list text" : "Original text";
-        const excerpt = document.createElement("blockquote");
-        // 学生原文只能作为 textContent，绝不能当 HTML 插入。
-        excerpt.textContent = finding.excerpt;
-        body.append(evidenceLabel, excerpt);
+
+    const citations = finding.citation_evidence || [];
+    const references = finding.reference_evidence || [];
+    const reference = references[0];
+    const citation = citations[0];
+    const issue = finding.issue_type;
+    if (issue === "UNCITED_REFERENCE") {
+        evidenceSection("Reference-list entry", reference?.text || finding.excerpt,
+            reference ? `Reference list ${reference.entry_index + 1} · ` +
+                sourceLocations(reference.source_locations) : "");
+        evidenceSection("In-text citation check", finding.state === "CONFIRMED" ?
+            "No corresponding in-text citation was found in the analysed document." :
+            "No reliable matching in-text citation was confirmed; some document text or reference boundaries may be uncertain.");
+    } else if (issue === "DUPLICATE_REFERENCE" || issue === "NUMBERING_CONFLICT") {
+        for (const [index, entry] of references.entries()) {
+            evidenceSection(index === 0 ? "First occurrence" : "Repeated occurrence",
+                entry.text, `Reference list ${entry.entry_index + 1} · ` +
+                    sourceLocations(entry.source_locations));
+        }
+        if (!references.length) evidenceSection("Reference-list text", finding.excerpt);
+    } else if (issue === "MISSING_REFERENCE") {
+        evidenceSection("In-text citation", citation?.text || finding.excerpt,
+            citation ? sourceLocations(citation.source_locations) : "");
+        evidenceSection("Reference-list check",
+            "No reliable corresponding reference-list entry was found for this citation.");
+    } else if (issue === "CITATION_REFERENCE_UNCERTAIN") {
+        evidenceSection("In-text citation", citation?.text || finding.excerpt,
+            citation ? sourceLocations(citation.source_locations) : "");
+        for (const entry of references) {
+            evidenceSection(references.length === 1 ? "Possible reference-list entry" :
+                "Candidate reference-list entry", entry.text,
+                `Reference list ${entry.entry_index + 1} · ` + sourceLocations(entry.source_locations));
+        }
+        const match = (report.matching || []).find(item => finding.citation_ids.includes(item.citation_id));
+        const candidate = match?.candidates?.[0];
+        if (match?.citation_date && candidate?.reference_date &&
+                match.citation_date[0] !== candidate.reference_date[0]) {
+            evidenceSection("Comparison", `Citation year: ${match.citation_date[0]}; ` +
+                `candidate reference year: ${candidate.reference_date[0]}.`);
+        }
+    } else if (issue === "CROSSREF_POSSIBLE_MISMATCH") {
+        evidenceSection("Journal reference in document", reference?.text || finding.excerpt,
+            reference ? sourceLocations(reference.source_locations) : "");
+        const checked = (report.verification || []).find(item =>
+            item.reference_id === finding.reference_ids[0]);
+        for (const field of checked?.comparisons || []) {
+            if (field.status === "DIFFERENT" && field.crossref_value != null) {
+                evidenceSection(`Crossref ${field.field.replaceAll("_", " ")}`,
+                    `Document: ${field.local_value}\nCrossref: ${field.crossref_value}`);
+            }
+        }
+    } else if (finding.objective === "O3") {
+        evidenceSection(citation ? "Original in-text citation" :
+            reference ? "Original reference-list entry" : "Original text",
+            citation?.text || reference?.text || finding.excerpt);
+        if (finding.rule_id) evidenceSection("Applicable textual rule", finding.rule_id);
+    } else {
+        evidenceSection(reference || finding.reference_ids.length ? "Reference-list text" :
+            citation ? "In-text citation" :
+            "Original text", reference?.text || citation?.text || finding.excerpt);
     }
     const explanationCard = document.createElement("div");
     explanationCard.className = "report-explanation";
@@ -119,13 +185,23 @@ function renderReport(report, saveMessage = "", saved = true) {
     reportFileIcon.textContent = report.document.document_type;
     reportFileIcon.className = "report-file-icon file-" +
         report.document.document_type.toLowerCase();
-    reportTotal.textContent = report.findings.length + " findings · " +
-        report.summary.confirmed_issues + " confirmed · " +
-        report.summary.review_required_findings + " review required · " +
-        report.summary.unverified_items + " could not verify";
+    const visibleFindings = report.findings.filter(item => !hiddenCrossrefTypes.has(item.issue_type));
+    const visibleCounts = Object.fromEntries(Object.keys(objectiveLabels).map(name =>
+        [name, {confirmed: 0, review_required: 0, unverified: 0}]));
+    const totals = {confirmed: 0, review_required: 0, unverified: 0};
+    for (const finding of visibleFindings) {
+        const key = {CONFIRMED: "confirmed", REVIEW_REQUIRED: "review_required",
+            UNVERIFIED: "unverified"}[finding.state];
+        visibleCounts[finding.objective][key] += 1;
+        totals[key] += 1;
+    }
+    reportTotal.textContent = visibleFindings.length + " findings · " +
+        totals.confirmed + " confirmed · " +
+        totals.review_required + " review required · " +
+        totals.unverified + " could not verify";
     reportCounts.replaceChildren();
     for (const [objective, label] of Object.entries(objectiveLabels)) {
-        const row = report.summary.by_objective[objective];
+        const row = visibleCounts[objective];
         const card = document.createElement("div");
         const icon = document.createElement("span");
         icon.className = "report-summary-icon";
@@ -141,13 +217,27 @@ function renderReport(report, saveMessage = "", saved = true) {
         const detail = document.createElement("small");
         detail.textContent = `${row.confirmed} confirmed · ${row.review_required} review · ${row.unverified} unverified`;
         content.append(count, heading, detail);
+        if (objective === "O2") {
+            // 成功匹配和 Crossref 一致属于已完成的检查，不应伪装成 confirmed issue。
+            const direct = (report.matching || []).filter(item =>
+                item.status === "DIRECT").length;
+            const probable = (report.matching || []).filter(item =>
+                item.status === "PROBABLE").length;
+            const verified = (report.verification || []).filter(item =>
+                item.status === "CONSISTENT").length;
+            const completed = document.createElement("small");
+            completed.textContent = `${direct} direct match${direct === 1 ? "" : "es"} · ` +
+                `${probable} probable link${probable === 1 ? "" : "s"} · ` +
+                (report.crossref_requested === false ? "Crossref not requested" :
+                    `${verified} reference${verified === 1 ? "" : "s"} verified`);
+            content.append(completed);
+        }
         card.append(icon, content);
         reportCounts.append(card);
     }
     reportFindings.replaceChildren();
     const buttons = [];
-    for (const original of report.findings) {
-        const finding = findingForDisplay(original, report.verification || []);
+    for (const finding of visibleFindings) {
         const item = document.createElement("li");
         const button = document.createElement("button");
         button.type = "button";
@@ -171,14 +261,21 @@ function renderReport(report, saveMessage = "", saved = true) {
         dot.className = "finding-dot finding-" + finding.objective.toLowerCase();
         dot.setAttribute("aria-hidden", "true");
         label.append(dot);
-        const state = document.createElement("span");
-        state.className = `finding-state state-${finding.state.toLowerCase()}`;
-        state.textContent = findingState(finding.state);
-        button.append(location, label, state);
+        const status = document.createElement("span");
+        status.className = "finding-status";
+        const tag = document.createElement("span");
+        const [tagText, tagTone] = findingTag(finding, report);
+        tag.className = `finding-tag tag-${tagTone}`;
+        tag.textContent = tagText;
+        const review = document.createElement("small");
+        review.className = "finding-review-label";
+        review.textContent = findingState(finding.state);
+        status.append(tag, review);
+        button.append(location, label, status);
         button.addEventListener("click", () => {
             buttons.forEach(other => other.setAttribute("aria-pressed", "false"));
             button.setAttribute("aria-pressed", "true");
-            renderFindingDetail(finding);
+            renderFindingDetail(finding, report);
         });
         buttons.push(button);
         item.append(button);
@@ -189,7 +286,7 @@ function renderReport(report, saveMessage = "", saved = true) {
     } else {
         const empty = document.createElement("li");
         empty.className = "finding-empty";
-        empty.textContent = "No findings were produced from the available evidence.";
+        empty.textContent = "No citation or reference findings to display from the available evidence.";
         reportFindings.append(empty);
         reportDetail.textContent = "No finding to review.";
     }

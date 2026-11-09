@@ -1,2 +1,3 @@
-# Step 0 contract tests only; no runtime dependency is added.
+# Test-only dependencies; not required by the running Flask application.
 pytest==8.4.2
+reportlab==5.1.0

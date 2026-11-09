@@ -8,12 +8,12 @@ import pymupdf
 import pytest
 from docx import Document
 
-from backend.citation_reference_matching import match_citations
+from backend.citation_reference_matching import MatchStatus, match_citations
 from backend.citation_reference_consistency import (
     FindingState, IssueType, check_consistency,
 )
 from backend.document_processing import process_document
-from backend.parsing import CitationStyle, ExtractionStatus, dumps
+from backend.parsing import CitationStyle, ExtractionStatus, ReferenceRegionStatus, dumps
 
 
 def _document(lines, fmt):
@@ -106,6 +106,50 @@ def test_repeated_apa_missing_key_keeps_both_citation_ids(fmt):
 
 
 @pytest.mark.parametrize("fmt", ["docx", "pdf"])
+def test_repeated_uncertain_citation_is_one_review_issue_with_all_sources(fmt):
+    result, _ = _run("APA7", "(Lee, 2023), (Lee, 2023), and (Tan, 2024) differ.",
+                     ["Lee, A. (2023). First work."], fmt)
+    result = replace(result, reference_region=replace(
+        result.reference_region, status=ReferenceRegionStatus.AMBIGUOUS))
+    matching = match_citations(result)
+    uncertain = [item for item in check_consistency(result, matching).findings
+                 if item.issue_type is IssueType.CITATION_REFERENCE_UNCERTAIN]
+    assert len(result.citation_occurrences) == 3
+    assert len(uncertain) == 2
+    assert uncertain[0].citation_ids == tuple(
+        item.citation_id for item in result.citation_occurrences[:2])
+    assert uncertain[0].source_spans == tuple(
+        span for item in result.citation_occurrences[:2] for span in item.source_spans)
+    assert uncertain[0].state is FindingState.REVIEW_REQUIRED
+
+
+def test_real_interim_pdf_groups_only_unresolved_citations():
+    path = Path(__file__).parents[2] / "tests" / "fixtures" / "phase2" / "Interim_Report_Ambiguous.pdf"
+    parsed = process_document(path.read_bytes(), path.name, CitationStyle.APA7,
+                              "step5c-interim-grouping")
+    matching = match_citations(parsed)
+    uncertain = [item for item in check_consistency(parsed, matching).findings
+                 if item.issue_type is IssueType.CITATION_REFERENCE_UNCERTAIN]
+    assert parsed.reference_region.status is ReferenceRegionStatus.FOUND
+    assert len(parsed.citation_occurrences) == 38
+    assert len(uncertain) == 5
+    assert all(item.state is FindingState.REVIEW_REQUIRED for item in uncertain)
+    assert sorted(citation_id for item in uncertain for citation_id in item.citation_ids) == sorted(
+        item.citation_id for item, decision in zip(parsed.citation_occurrences,
+                                                  matching.decisions, strict=True)
+        if decision.status is MatchStatus.UNRESOLVED)
+    citation_spans = {span for item, decision in zip(parsed.citation_occurrences,
+                                                    matching.decisions, strict=True)
+                      if decision.status is MatchStatus.UNRESOLVED
+                      for span in item.source_spans}
+    finding_spans = {span for item in uncertain for span in item.source_spans}
+    assert citation_spans <= finding_spans
+    source_spans = {span for item in parsed.citation_occurrences for span in item.source_spans}
+    source_spans.update(span for entry in parsed.reference_entries for span in entry.source_spans)
+    assert finding_spans <= source_spans
+
+
+@pytest.mark.parametrize("fmt", ["docx", "pdf"])
 def test_distinct_apa_year_suffixes_remain_separate_missing_keys(fmt):
     result, matching = _run("APA7", "(Lee, 2023a) and (Lee, 2023b) differ.",
                             ["Tan, B. (2022). Different work."], fmt)
@@ -129,7 +173,11 @@ def test_real_ambiguous_candidates_are_not_also_uncited(filename, expected_ambig
                  if item.issue_type is IssueType.CITATION_REFERENCE_UNCERTAIN]
     uncited = [item for item in findings if item.issue_type is IssueType.UNCITED_REFERENCE]
     duplicates = [item for item in findings if item.issue_type is IssueType.DUPLICATE_REFERENCE]
-    assert len(uncertain) == expected_ambiguous
+    assert len(uncertain) == 2
+    assert sum(len(item.citation_ids) for item in uncertain) == expected_ambiguous
+    assert sorted(citation_id for item in uncertain for citation_id in item.citation_ids) == sorted(
+        item.citation_id for item in matching.decisions
+        if item.status.value in ("AMBIGUOUS", "UNRESOLVED", "UNMATCHED"))
     assert not uncited
     assert len(duplicates) == 2
     assert all(len(item.reference_ids) == 2 and item.source_spans for item in uncertain)

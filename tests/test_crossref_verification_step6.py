@@ -112,6 +112,42 @@ def _comparison(result, field):
     return next(item for item in result.comparisons if item.field == field)
 
 
+def test_more_than_six_eligible_journals_are_checked_and_duplicate_doi_is_reused():
+    references = tuple(
+        f"Lee, A. (2022). Work {index}. Journal of Tests, 8(2), 12-19. "
+        f"https://doi.org/10.1234/work{index}"
+        for index in range(1, 21))
+    parsed = _document(references + (references[0],))
+    assert len(parsed.reference_entries) == 21
+    replies = [FakeResponse(message=_record(doi=f"10.1234/work{index}",
+                                           title=f"Work {index}"))
+               for index in range(1, 21)]
+    get = FakeGet(*replies)
+    output = _verify(parsed, get)
+    assert len(get.calls) == 20
+    assert len(output.references) == 21
+    assert all(item.status is VerificationStatus.CONSISTENT for item in output.references)
+    assert output.references[0].candidate_dois == output.references[-1].candidate_dois
+
+
+def test_crossref_rate_headers_increase_serial_request_spacing():
+    references = tuple(
+        f"Lee, A. (2022). Work {index}. Journal of Tests, 8(2), 12-19. "
+        f"https://doi.org/10.1234/work{index}"
+        for index in range(1, 4))
+    parsed = _document(references)
+    get = FakeGet(*(FakeResponse(message=_record(doi=f"10.1234/work{index}",
+                                              title=f"Work {index}"),
+                                  headers={"x-rate-limit-limit": "2",
+                                           "x-rate-limit-interval": "10s"})
+                    for index in range(1, 4)))
+    waits = []
+    output = _verify(parsed, get, sleep=waits.append)
+    assert len(get.calls) == 3
+    assert waits == [5.0, 5.0]
+    assert all(item.status is VerificationStatus.CONSISTENT for item in output.references)
+
+
 def test_doi_lookup_compares_metadata_and_preserves_original_evidence():
     parsed = _document()
     get = FakeGet(FakeResponse(message=_record()))

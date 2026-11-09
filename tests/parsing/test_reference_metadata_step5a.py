@@ -176,9 +176,11 @@ def test_real_chapter2_preserves_all_29_entries_and_provenance():
     validate_parsing_result(after)
 
 
-def test_ambiguous_interim_pdf_does_not_fabricate_reference_metadata():
+def test_partial_interim_pdf_retains_source_backed_reference_metadata():
     path = Path(__file__).parents[1] / "fixtures" / "phase2" / "Interim_Report_Ambiguous.pdf"
     result = process_document(path.read_bytes(), path.name, CitationStyle.APA7, "interim-metadata")
-    assert result.reference_region.status is ReferenceRegionStatus.AMBIGUOUS
-    assert result.reference_entries == ()
+    assert result.reference_region.status is ReferenceRegionStatus.FOUND
+    assert len(result.reference_entries) == 31
+    assert any(entry.segmentation_status.value == "AMBIGUOUS" for entry in result.reference_entries)
+    assert all(entry.parsed_reference is not None for entry in result.reference_entries)
     validate_parsing_result(result)

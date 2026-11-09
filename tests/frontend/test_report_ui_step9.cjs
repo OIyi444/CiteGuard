@@ -56,6 +56,16 @@ function loadHomeScript() {
     return {elements, context, created};
 }
 
+test("Home keeps permanent upload guidance and places validation below the controls", () => {
+    const html = fs.readFileSync(path.join(__dirname, "..", "..", "templates",
+        "home_placeholder.html"), "utf8");
+    const title = html.indexOf("Upload your document here");
+    const helper = html.indexOf("Select a file and citation style.");
+    const controls = html.indexOf('class="check-controls"');
+    const error = html.indexOf('id="upload-error"');
+    assert.ok(title >= 0 && title < helper && helper < controls && controls < error);
+});
+
 const report = {
     document: {filename: "paper.docx", document_type: "DOCX", citation_style: "APA7",
         processing_status: "SUCCESS", reference_region_status: "FOUND", page_count: 2,
@@ -118,7 +128,7 @@ test("DOCX paragraph display starts at one while PDF page stays unchanged", () =
 test("Finding titles are readable while rule IDs stay in the detail panel", () => {
     const {elements, context} = loadHomeScript();
     context.sampleReport = {...report, findings: [{...report.findings[0],
-        issue_type: "IEEE_GROUPED_NUMBERS", rule_id: "IEEE-CIT-03"}]};
+        objective: "O3", issue_type: "IEEE_GROUPED_NUMBERS", rule_id: "IEEE-CIT-03"}]};
     vm.runInContext("renderReport(sampleReport)", context);
     assert.match(elements["report-findings"].textContent, /IEEE Grouped Numbers/);
     assert.doesNotMatch(elements["report-findings"].textContent, /IEEE-CIT-03/);
@@ -170,6 +180,27 @@ test("Report keeps backend matching and Crossref data without a redundant result
     assert.equal(context.sampleReport.verification[0].status, "NOT_FOUND");
 });
 
+test("O2 summary shows successful checks without treating them as issue findings", () => {
+    const {elements, context} = loadHomeScript();
+    context.sampleReport = {...report, findings: [], matching: [
+        {citation_id: "cit1", status: "DIRECT"},
+        {citation_id: "cit2", status: "PROBABLE"},
+        {citation_id: "cit3", status: "UNRESOLVED"},
+    ], verification: [
+        {reference_id: "ref1", status: "CONSISTENT"},
+        {reference_id: "ref2", status: "NOT_FOUND"},
+    ], summary: {...report.summary, confirmed_issues: 0, review_required_findings: 0,
+        by_objective: {...report.summary.by_objective,
+            O2: {confirmed: 0, review_required: 0, unverified: 0}}}};
+    vm.runInContext("renderReport(sampleReport)", context);
+    const o2 = elements["report-counts"].children[1];
+    assert.match(o2.textContent, /1 direct match/);
+    assert.match(o2.textContent, /1 probable link/);
+    assert.match(o2.textContent, /1 reference verified/);
+    assert.match(o2.textContent, /0 confirmed/);
+    assert.doesNotMatch(elements["report-findings"].textContent, /Possible Citation/);
+});
+
 test("A saved check opens the protected Report page so Home can reload Recent Checks", async () => {
     const {elements, context} = loadHomeScript();
     context.sampleFile = {name: "paper.pdf", size: 120};
@@ -183,30 +214,31 @@ test("A saved check opens the protected Report page so Home can reload Recent Ch
     assert.equal(destination, "/report/42?from=home");
 });
 
-test("Long Crossref text keeps a visible unverified state and changes the detail card", () => {
+test("Long genuine Crossref difference remains visible with a short preview", () => {
     const {elements, context} = loadHomeScript();
     context.sampleReport = {...report, findings: [
         report.findings[0],
-        {...report.findings[1], issue_type: "CROSSREF_NOT_FOUND", state: "UNVERIFIED",
+        {...report.findings[1], issue_type: "CROSSREF_POSSIBLE_MISMATCH", state: "REVIEW_REQUIRED",
             citation_ids: [], reference_ids: ["ref000001"],
             excerpt: "Long journal reference " + "A".repeat(300) + " https://doi.org/10.1000/very-long-id",
-            explanation: "Crossref did not return a matching record."},
+            explanation: "Crossref metadata differs from the reference."},
     ]};
     vm.runInContext("renderReport(sampleReport)", context);
     const second = elements["report-findings"].children[1].children[0];
     assert.ok(second.children[1].children[0].textContent.length <= 110);
-    assert.match(second.textContent, /Could not verify/);
-    assert.equal(second.children[2].className, "finding-state state-unverified");
+    assert.match(second.textContent, /Review required/);
+    assert.equal(second.children[2].className, "finding-status");
+    assert.equal(second.children[2].children[0].textContent, "Crossref differ");
     second.click();
-    assert.match(elements["report-detail"].textContent, /Crossref record not found/);
-    assert.match(elements["report-detail"].textContent, /Reference-list text/);
-    assert.match(elements["report-detail"].textContent, /not return a matching record/);
+    assert.match(elements["report-detail"].textContent, /Possible Crossref difference/);
+    assert.match(elements["report-detail"].textContent, /Journal reference in document/);
+    assert.match(elements["report-detail"].textContent, /metadata differs/);
     assert.match(elements["report-detail"].textContent, /very-long-id/);
     assert.equal(second["aria-pressed"], "true");
     assert.equal(elements["report-findings"].children[0].children[0]["aria-pressed"], "false");
 });
 
-test("Older saved Crossref findings use their stored reason without changing JSON", () => {
+test("Older saved Crossref-only limitation is hidden without changing JSON", () => {
     const {elements, context} = loadHomeScript();
     const original = {...report.findings[1], issue_type: "CROSSREF_INSUFFICIENT_EVIDENCE",
         state: "UNVERIFIED", citation_ids: [], reference_ids: ["ref000001"],
@@ -215,10 +247,102 @@ test("Older saved Crossref findings use their stored reason without changing JSO
         {reference_id: "ref000001", status: "INSUFFICIENT_EVIDENCE",
             reason: "uncertain_reference_boundary", attempted: false}]};
     vm.runInContext("renderReport(sampleReport)", context);
-    assert.match(elements["report-findings"].textContent, /Reference boundary uncertain/);
-    assert.match(elements["report-detail"].textContent, /not sent to Crossref/);
-    assert.doesNotMatch(elements["report-detail"].textContent, /Technical evidence|Next step:/);
+    assert.doesNotMatch(elements["report-findings"].textContent, /Reference boundary uncertain/);
+    assert.equal(elements["report-detail"].textContent, "No finding to review.");
+    assert.match(elements["report-total"].textContent, /^0 findings/);
     assert.equal(context.sampleReport.findings[0].explanation, original.explanation);
+    assert.equal(context.sampleReport.verification[0].reason, "uncertain_reference_boundary");
+});
+
+test("Crossref-only limitations do not inflate visible totals or hide real issues", () => {
+    const {elements, context} = loadHomeScript();
+    const hidden = ["CROSSREF_NOT_FOUND", "CROSSREF_API_UNAVAILABLE",
+        "CROSSREF_INSUFFICIENT_EVIDENCE", "CROSSREF_REFERENCE_UNCERTAIN",
+        "CROSSREF_AMBIGUOUS"].map((issue_type, index) => ({...report.findings[1],
+            finding_id: `hidden-${index}`, issue_type, objective: "O2",
+            state: issue_type === "CROSSREF_AMBIGUOUS" ? "REVIEW_REQUIRED" : "UNVERIFIED",
+            citation_ids: [], reference_ids: ["ref000001"], excerpt: issue_type}));
+    const visible = [report.findings[0], report.findings[1],
+        {...report.findings[1], finding_id: "difference", issue_type: "CROSSREF_POSSIBLE_MISMATCH",
+            citation_ids: [], reference_ids: ["ref000001"]},
+        {...report.findings[1], finding_id: "rule", issue_type: "APA_JOURNAL_ORDER",
+            objective: "O3", rule_id: "APA-REF-01"}];
+    context.sampleReport = {...report, findings: [...hidden, ...visible], verification: [
+        {reference_id: "ref000001", status: "NOT_FOUND"},
+        {reference_id: "ref000002", status: "CONSISTENT"}]};
+    vm.runInContext("renderReport(sampleReport)", context);
+    assert.equal(elements["report-findings"].children.length, 4);
+    assert.match(elements["report-total"].textContent,
+        /^4 findings · 1 confirmed · 3 review required · 0 could not verify$/);
+    assert.doesNotMatch(elements["report-findings"].textContent,
+        /CROSSREF_NOT_FOUND|CROSSREF_API_UNAVAILABLE|CROSSREF_AMBIGUOUS/);
+    assert.match(elements["report-findings"].textContent, /Possible Crossref difference/);
+    assert.match(elements["report-counts"].children[1].textContent, /2 review/);
+    assert.match(elements["report-counts"].children[1].textContent, /1 reference verified/);
+    assert.equal(context.sampleReport.findings.length, 9);
+    assert.equal(context.sampleReport.verification[0].status, "NOT_FOUND");
+});
+
+test("Six prototype finding tags keep issue type separate from review state", () => {
+    const {context} = loadHomeScript();
+    const cases = [
+        ["MISSING_REFERENCE", "O1", "No exact match"],
+        ["UNCITED_REFERENCE", "O1", "Not cited"],
+        ["DUPLICATE_REFERENCE", "O1", "Duplicate"],
+        ["CITATION_REFERENCE_UNCERTAIN", "O2", "Likely match"],
+        ["CROSSREF_POSSIBLE_MISMATCH", "O2", "Crossref differ"],
+        ["APA_JOURNAL_PUNCTUATION", "O3", "Rule flagged"],
+    ];
+    context.sampleReport = {...report, matching: [{citation_id: "cit000003",
+        reason: "accent_folded_authors_and_date;reference_entry_boundary_uncertain"}]};
+    for (const [issue_type, objective, expected] of cases) {
+        context.sampleFinding = {issue_type, objective, citation_ids: ["cit000003"],
+            reference_ids: ["ref000001"], state: "REVIEW_REQUIRED"};
+        const [label] = vm.runInContext("findingTag(sampleFinding, sampleReport)", context);
+        assert.equal(label, expected);
+        assert.equal(context.sampleFinding.state, "REVIEW_REQUIRED");
+    }
+    context.sampleReport.matching[0].reason = "author_match_publication_year_conflict";
+    assert.equal(vm.runInContext("findingTag(sampleFinding = {...sampleFinding, " +
+        "issue_type: 'CITATION_REFERENCE_UNCERTAIN'}, sampleReport)[0]", context),
+    "Possible match");
+});
+
+test("Finding-specific details show full source evidence and honest uncertainty", () => {
+    const {elements, context} = loadHomeScript();
+    const source = [{page_number: 2}];
+    const reference1 = {reference_id: "ref1", entry_index: 0,
+        text: "Lee, A. (2022). Complete first reference. https://doi.org/10.1234/first",
+        source_locations: source};
+    const reference2 = {reference_id: "ref2", entry_index: 1,
+        text: "Lee, A. (2022). Complete repeated reference.", source_locations: source};
+    const base = {...report.findings[0], state: "REVIEW_REQUIRED", source_locations: source,
+        citation_ids: [], reference_ids: ["ref1"], reference_evidence: [reference1],
+        citation_evidence: [], excerpt: "short preview"};
+    const findings = [
+        {...base, issue_type: "UNCITED_REFERENCE"},
+        {...base, issue_type: "DUPLICATE_REFERENCE", reference_ids: ["ref1", "ref2"],
+            reference_evidence: [reference1, reference2]},
+        {...base, objective: "O2", issue_type: "CROSSREF_POSSIBLE_MISMATCH"},
+        {...base, objective: "O3", issue_type: "APA_JOURNAL_ORDER", rule_id: "APA-REF-01"},
+    ];
+    context.sampleReport = {...report, findings, verification: [{reference_id: "ref1",
+        comparisons: [{field: "publication_year", status: "DIFFERENT",
+            local_value: "2022", crossref_value: "2023"}]}]};
+    vm.runInContext("renderReport(sampleReport)", context);
+    assert.match(elements["report-detail"].textContent, /In-text citation check/);
+    assert.match(elements["report-detail"].textContent, /Complete first reference/);
+    const rows = elements["report-findings"].children;
+    rows[1].children[0].click();
+    assert.match(elements["report-detail"].textContent, /First occurrence/);
+    assert.match(elements["report-detail"].textContent, /Repeated occurrence/);
+    rows[2].children[0].click();
+    assert.match(elements["report-detail"].textContent, /Crossref publication year/);
+    assert.match(elements["report-detail"].textContent, /Document: 2022/);
+    rows[3].children[0].click();
+    assert.match(elements["report-detail"].textContent, /Applicable textual rule/);
+    assert.match(elements["report-detail"].textContent, /APA-REF-01/);
+    assert.doesNotMatch(elements["report-findings"].textContent, /Complete first reference/);
 });
 
 test("Check submits the selected file, style and CSRF token, then shows the report", async () => {
@@ -271,9 +395,14 @@ test("Style mismatch message stays on Home and no Report is rendered", async () 
     context.fetch = async () => ({ok: false, status: 422, json: async () => ({
         message: "Citation Style Mismatch: The uploaded document appears to use IEEE referencing, but APA 7th Edition was selected. Please choose the appropriate citation style and try again."})});
     await elements["check-button"].listeners.click();
-    assert.match(elements["upload-feedback"].textContent, /Citation Style Mismatch/);
+    assert.match(elements["upload-error"].textContent, /Citation Style Mismatch/);
+    assert.equal(elements["upload-error"].hidden, false);
+    assert.equal(elements["upload-feedback"].hidden, true);
     assert.equal(elements["report-view"].hidden, true);
     assert.equal(elements["home-main"].hidden, false);
+    elements["citation-style"].value = "ieee";
+    elements["citation-style"].listeners.change();
+    assert.equal(elements["upload-error"].hidden, true);
 });
 
 test("Completed check with failed save keeps its report and shows the warning", async () => {

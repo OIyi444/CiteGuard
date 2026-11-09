@@ -80,9 +80,26 @@ def test_repeated_missing_citation_counts_one_issue_and_two_occurrences(fmt):
     assert len(missing) == 1
     assert missing[0]["state"] == "CONFIRMED"
     assert len(missing[0]["citation_ids"]) == 2
+    assert [item["citation_id"] for item in missing[0]["citation_evidence"]] == missing[0]["citation_ids"]
+    assert all(item["text"] and item["source_locations"]
+               for item in missing[0]["citation_evidence"])
     assert len(missing[0]["source_locations"]) >= 2
     assert report["summary"]["unique_missing_references"] == 1
     assert report["summary"]["missing_reference_occurrences"] == 2
+
+
+@pytest.mark.parametrize("fmt", ("docx", "pdf"))
+def test_report_detail_retains_full_related_reference_with_provenance(fmt):
+    raw = ('[1] A. Lee, "A long journal title," Journal of Tests, vol. 8, no. 2, '
+           'pp. 12-19, 2022. doi: 10.1234/a-very-long-source-identifier.')
+    parsed, matching, consistency, textual = _parsed(["References", raw], fmt=fmt)
+    report = _build(parsed, matching, consistency, textual)
+    finding = next(item for item in report["findings"]
+                   if item["issue_type"] == "UNCITED_REFERENCE")
+    assert finding["reference_evidence"][0]["text"] == parsed.reference_entries[0].raw_text
+    assert finding["reference_evidence"][0]["source_locations"]
+    assert finding["reference_evidence"][0]["entry_index"] == 0
+    assert report["schema_version"] == "checking-report-1.0"
 
 
 @pytest.mark.parametrize("status,state", [

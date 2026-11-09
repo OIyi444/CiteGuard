@@ -1,6 +1,6 @@
 """一次 Parsing 后依序运行 O1/O2/O3，并建立统一 Checking Report。
 
-本模块不依赖 Flask 或 MySQL；Crossref 由调用者明确启用并限制 HTTP 请求数。
+本模块不依赖 Flask 或 MySQL；Crossref 由调用者明确启用。
 """
 
 from datetime import datetime
@@ -18,12 +18,12 @@ from .textual_rule_checking import check_textual_rules
 def check_document(data: bytes, filename: str, citation_style: CitationStyle,
                    document_id: str, *, verify_crossref: bool = False,
                    contact_email: str | None = None, http_get=None, sleep=None,
-                   max_crossref_requests: int = 6,
+                   max_crossref_requests: int | None = None,
                    checked_at: datetime | None = None) -> dict:
     """返回 JSON-compatible report，不持久保存上传 bytes 或报告。
 
-    `verify_crossref=False` 适用于离线 Inspector；Flask 明确开启时，Step 6 的
-    `max_api_requests` 限制整次检查的 HTTP 调用数，失败不会阻止本地 O1/O3。
+    `verify_crossref=False` 适用于离线 Inspector；Flask 明确开启时会检查所有
+    证据充分的期刊条目。显式请求预算仅供测试/调用方使用，失败不会阻止本地 O1/O3。
     """
 
     parsed = process_document(data, filename, citation_style, document_id)

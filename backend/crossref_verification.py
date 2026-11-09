@@ -25,6 +25,7 @@ _ATTEMPTS = 3
 _MAX_SYNC_WAIT = 3.0
 _DOI = re.compile(r"10\.\d{4,9}/\S+", re.I)
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_RATE_INTERVAL = re.compile(r"(\d+(?:\.\d+)?)s", re.I)
 
 
 class VerificationStatus(str, Enum):
@@ -283,13 +284,21 @@ def verify_references(result: ParsingResult, *, contact_email: str | None = None
     sleep = sleep or time.sleep
     api_requests = 0
     budget_exhausted = False
+    pacing = {VerificationPath.DOI: 0.2, VerificationPath.SEARCH: 1.0}
 
     def bounded_get(*args, **kwargs):
         nonlocal api_requests
         if max_api_requests is not None and api_requests >= max_api_requests:
             raise _RequestBudgetExceeded
         api_requests += 1
-        return http_get(*args, **kwargs)
+        response = http_get(*args, **kwargs)
+        # Crossref 的响应可给出比默认节奏更低的速率；整个 run 保持串行。
+        limit = response.headers.get("x-rate-limit-limit")
+        interval = response.headers.get("x-rate-limit-interval")
+        matched = _RATE_INTERVAL.fullmatch(str(interval).strip())
+        if matched and str(limit).strip().isdigit() and int(limit) > 0:
+            pacing[path] = max(pacing[path], float(matched.group(1)) / int(limit))
+        return response
     email = contact_email if contact_email and _EMAIL.fullmatch(contact_email) else None
     headers = {"User-Agent": "CiteGuardFYP/Step6" + (f" (mailto:{email})" if email else "")}
     cache = {}
@@ -360,11 +369,11 @@ def verify_references(result: ParsingResult, *, contact_email: str | None = None
             if path is VerificationPath.SEARCH:
                 # Search 请求保持至少一秒间隔，降低触发 Crossref 公共 API 限速的风险。
                 if searches_started:
-                    sleep(1.0)
+                    sleep(pacing[path])
                 searches_started += 1
             elif path is VerificationPath.DOI:
                 if dois_started:
-                    sleep(0.2)
+                    sleep(pacing[path])
                 dois_started += 1
             try:
                 cache[key] = _request(url, params, headers, bounded_get, sleep)

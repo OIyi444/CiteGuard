@@ -123,12 +123,13 @@ def test_actual_chapter2_docx_has_29_individual_entries_with_provenance():
         assert block.raw_text[span.start_offset:span.end_offset] == expected
 
 
-def test_actual_interim_pdf_remains_ambiguous_after_processing():
+def test_actual_interim_pdf_recovers_references_without_claiming_complete_extraction():
     path = REAL_FIXTURES / "Interim_Report_Ambiguous.pdf"
     result = _process(path.read_bytes(), path.name, CitationStyle.APA7, "real-interim")
     validate_step3_result(result)
-    assert result.reference_region.status is ReferenceRegionStatus.AMBIGUOUS
-    assert not result.reference_entries
+    assert result.reference_region.status is ReferenceRegionStatus.FOUND
+    assert len(result.reference_entries) == 31
+    assert result.extraction_status.value == "PARTIAL"
     assert any(diagnostic.code == "READING_ORDER_UNCERTAIN"
                for diagnostic in result.diagnostics)
 
@@ -143,7 +144,7 @@ def test_actual_files_reach_step3_through_protected_upload_route():
             saved["upload_csrf"] = "phase2-real-csrf"
         for filename, expected_status, expected_count in (
                 ("CiteGuard_Chapter_2_V6.docx", ReferenceRegionStatus.FOUND, 29),
-                ("Interim_Report_Ambiguous.pdf", ReferenceRegionStatus.AMBIGUOUS, 0)):
+                ("Interim_Report_Ambiguous.pdf", ReferenceRegionStatus.FOUND, 31)):
             data = (REAL_FIXTURES / filename).read_bytes()
             seen = []
 

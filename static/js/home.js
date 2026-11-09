@@ -130,7 +130,13 @@ checkButton.addEventListener("click", async () => {
                 reportPanel.hidden = true;
                 reportView.hidden = true;
             }
-            showFeedback(result.message || "The document could not be processed.");
+            const message = result.message || "The document could not be processed.";
+            if (response.status === 422 && message.startsWith("Citation Style Mismatch:")) {
+                showUploadMessage(message);
+                showFeedback("");
+            } else {
+                showFeedback(message);
+            }
         } catch (error) {
             reportPanel.hidden = true;
             reportView.hidden = true;

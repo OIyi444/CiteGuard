@@ -133,11 +133,17 @@ def _ordered_blocks(blocks: list[dict], width: float) -> tuple[list[dict], tuple
     """
     lines = [(block, index, line, _box(line.get("bbox")))
              for block in blocks for index, line in enumerate(block["lines"])]
-    line_boxes = [box for _, _, _, box in lines if box is not None]
     midpoint = width / 2
-    left = [box for box in line_boxes if box.x1 < midpoint - 10]
-    right = [box for box in line_boxes if box.x0 > midpoint + 10]
-    columns = any(a.y0 < b.y1 and b.y0 < a.y1 for a in left for b in right)
+    left = [(block["_index"], index, box) for block, index, _, box in lines
+            if box is not None and box.x1 < midpoint - 10]
+    right = [(block["_index"], index, box) for block, index, _, box in lines
+             if box is not None and box.x0 > midpoint + 10]
+    # 同一 block 内的短片段可能是一条 Reference 行；明显的栏间距仍代表两栏。
+    columns = any(a.y0 < b.y1 and b.y0 < a.y1 and
+                  (first != second or (right_index == left_index + 1
+                   and b.x0 - a.x1 > max(70, width * 0.12)))
+                  for first, left_index, a in left
+                  for second, right_index, b in right)
     if columns:
         blocks = [dict(block, lines=[line], bbox=line.get("bbox"), _line_index=index)
                   for block, index, line, _ in lines]

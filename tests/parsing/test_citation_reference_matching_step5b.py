@@ -185,14 +185,16 @@ def test_year_conflict_fallback_does_not_use_similar_or_unrelated_surnames(fmt):
     assert matching.decisions[0].candidates == ()
 
 
-def test_ambiguous_interim_pdf_does_not_create_confirmed_matches():
+def test_interim_pdf_matches_only_source_backed_confident_entries():
     path = Path(__file__).parents[1] / "fixtures" / "phase2" / "Interim_Report_Ambiguous.pdf"
     result = process_document(path.read_bytes(), path.name, CitationStyle.APA7, "interim-step5b")
-    assert result.reference_region.status is ReferenceRegionStatus.AMBIGUOUS
+    assert result.reference_region.status is ReferenceRegionStatus.FOUND
+    assert len(result.reference_entries) == 31
     matching = match_citations(result)
     assert len(matching.decisions) == len(result.citation_occurrences) > 0
-    assert all(decision.status is MatchStatus.UNRESOLVED for decision in matching.decisions)
-    assert all(not decision.candidates for decision in matching.decisions)
+    assert sum(decision.status is MatchStatus.DIRECT for decision in matching.decisions) == 30
+    assert sum(decision.status is MatchStatus.UNRESOLVED for decision in matching.decisions) == 8
+    assert all(decision.citation_source_spans for decision in matching.decisions)
 
 
 def test_real_chapter2_matches_only_existing_source_backed_objects():

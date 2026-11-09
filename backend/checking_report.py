@@ -108,6 +108,15 @@ def build_checking_report(parsing, matching, consistency, verification, textual,
             "reference_ids": list(reference_ids),
             "source_locations": source_locations,
             "excerpt": _excerpt(excerpt),
+            # 详情只保存相关 Citation/Reference 原文；列表预览仍使用短 excerpt。
+            "citation_evidence": [{"citation_id": item, "text": citations[item].raw_text,
+                                   "source_locations": locations(citations[item].source_spans)}
+                                  for item in citation_ids],
+            "reference_evidence": [{"reference_id": item,
+                                    "entry_index": references[item].entry_index,
+                                    "text": references[item].raw_text,
+                                    "source_locations": locations(references[item].source_spans)}
+                                   for item in reference_ids],
             "explanation": explanation,
             "review_action": action,
             "evidence": list(evidence),

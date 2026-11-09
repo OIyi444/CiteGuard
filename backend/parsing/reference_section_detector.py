@@ -95,10 +95,24 @@ def _embedded_pdf_word(units, index: int) -> bool:
         return False
     current = units[index].block.source_location
     previous = units[index - 1].block.source_location
-    return (current.file_type is DocumentFormat.PDF
-            and current.source_block_index is not None
-            and current.page_index == previous.page_index
-            and current.source_block_index == previous.source_block_index)
+    if current.file_type is not DocumentFormat.PDF:
+        return False
+    if (current.source_block_index is not None and current.page_index == previous.page_index
+            and current.source_block_index == previous.source_block_index):
+        return True
+    # PyMuPDF 可把表格同一行的 "references students" 拆成两个 block。
+    # 与前后文字共用基线的单词不能作为独立 section heading。
+    boxes = current.bounding_boxes
+    if not boxes:
+        return False
+    for neighbor in (units[index - 1], units[index + 1] if index + 1 < len(units) else None):
+        if neighbor is None:
+            continue
+        other = neighbor.block.source_location
+        if (other.page_index == current.page_index and other.bounding_boxes
+                and abs(other.bounding_boxes[0].y0 - boxes[0].y0) < 2):
+            return True
+    return False
 
 
 def _candidate_content(units, index: int, heading_indices: set[int]
@@ -112,7 +126,20 @@ def _candidate_content(units, index: int, heading_indices: set[int]
         if (position in heading_indices or _section_end(text)
                 or unit.block.block_type == "heading"):
             break
-        if _usable_content(unit):
+        # PyMuPDF 可把同一条 Reference 的 "of" / "in" 拆成独立短行。
+        # 仅保留与邻行同属一个原始 block 的短片段，避免纳入独立页眉。
+        same_block_neighbor = (
+            position > index + 1 and units[position - 1].block.block_id == unit.block.block_id
+            or position + 1 < len(units) and units[position + 1].block.block_id == unit.block.block_id
+        )
+        same_block_fragment = (same_block_neighbor and bool(text)
+                               and not _TOC_LINE.search(text) and not _section_end(text))
+        wrapped_doi_tail = (bool(content) and content[-1].block.source_location.page_index
+                            == unit.block.source_location.page_index
+                            and content[-1].text.rstrip().endswith("-")
+                            and "doi.org/" in content[-1].text
+                            and bool(re.fullmatch(r"\d[\w./-]+", text)))
+        if _usable_content(unit) or same_block_fragment or wrapped_doi_tail:
             content.append(unit)
     return tuple(content)
 
@@ -163,7 +190,14 @@ def detect_reference_section(extraction: DocumentExtractionResult
         weak = sum(_bibliographic_strength(item.text, extraction.document.citation_style) == 1
                    for item in content)
         heading_priority = 2 if "bibliography" in unit.text.casefold() else 4
-        score = heading_priority + min(strong, 2) * 2 + min(weak, 1)
+        # 多页 bibliography 有持续的 author/date 起点；只看前两条会与表格中偶然
+        # 出现的 "references" 打平。上限五条足以区分，仍不让篇幅无限主导。
+        score = heading_priority + min(strong, 5) * 2 + min(weak, 1)
+        if any(_bibliographic_strength(item.text, extraction.document.citation_style) == 2
+               for item in content[:4]):
+            # 真正的 heading 通常紧接首条书目；表格中的普通 "Reference"
+            # 可能只因后文包含大量书目而获得相同总分。
+            score += 2
         if not strong and not weak and content:
             score += 1  # A clear heading may precede an incomplete entry.
         if heading_priority == 2 and not strong:

@@ -93,9 +93,17 @@ def _doi_and_url(source: _SourceMap):
     doi = None
     if doi_match:
         end = doi_match.end("doi")
+        # PDF 可在 DOI 的连字符后换 block；保留 raw_value 和两个 SourceSpans，
+        # 只在紧接数字后缀时重建查询用的 DOI value。
+        wrapped_tail = (re.match(r"\s+(?P<tail>\d[\w./-]+)", raw[end:])
+                        if raw[end - 1] == "-" else None)
+        if wrapped_tail:
+            end += wrapped_tail.end()
         while end > doi_match.start("doi") and raw[end - 1] in ".,;":
             end -= 1
-        doi = source.field(doi_match.start("doi"), end)
+        doi = source.field(doi_match.start("doi"), end,
+                           value="".join(raw[doi_match.start("doi"):end].split())
+                           if wrapped_tail else None)
     url_match = _URL.search(raw)
     url = None
     if url_match:

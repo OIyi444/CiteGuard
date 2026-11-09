@@ -25,12 +25,12 @@
                     <path d="M5 1h15l7 7v27a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z M20 1v8h7 M9 19h12 M9 25h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <p class="upload-title">Upload your document here</p>
+                <p class="upload-helper" id="upload-helper">Select a file and citation style.</p>
                 <p class="upload-hint" id="upload-hint" aria-live="polite">
                     <span id="formats-message">Supported formats: DOCX, PDF (10 MB maximum)</span>
                     <span id="selection-message" hidden>Selected file: <strong id="selected-file"></strong> press Check to proceed</span>
-                    <span id="upload-error" hidden></span>
                 </p>
-                <input class="visually-hidden" id="document" name="document" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="upload-hint upload-feedback">
+                <input class="visually-hidden" id="document" name="document" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="upload-helper upload-hint upload-error upload-feedback">
                 <label class="browse-button" for="document">Browse file</label>
                 <input id="upload-csrf" name="csrf_token" type="hidden" value="{{ upload_csrf }}">
             </div>
@@ -45,6 +45,7 @@
                 </div>
                 <button class="check-button" id="check-button" type="button" data-upload-url="{{ url_for('check_uploaded_document') }}">Check</button>
             </div>
+            <p class="check-error" id="upload-error" role="alert" hidden></p>
             <p class="check-feedback" id="upload-feedback" role="status" aria-live="polite" hidden></p>
         </section>
 

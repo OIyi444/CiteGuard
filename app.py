@@ -291,7 +291,7 @@ def check_uploaded_document():
         report = check_document(
             data, filename, CitationStyle.APA7 if style == "apa7" else CitationStyle.IEEE,
             secrets.token_hex(16), verify_crossref=True,
-            contact_email=os.getenv("CROSSREF_CONTACT_EMAIL"), max_crossref_requests=6)
+            contact_email=os.getenv("CROSSREF_CONTACT_EMAIL"))
         if report["document"]["processing_status"] == "FAILED":
             return jsonify(message="The document could not be read. Choose a valid DOCX or selectable-text PDF."), 400
         try:

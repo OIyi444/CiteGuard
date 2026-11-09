@@ -112,12 +112,12 @@ def test_real_interim_pdf_keeps_uncertain_reference_pages_out_of_citations():
     result = process_document(path.read_bytes(), path.name, CitationStyle.APA7,
                               "real-interim-step4")
     validate_parsing_result(result)
-    assert result.reference_region.status is ReferenceRegionStatus.AMBIGUOUS
-    assert result.reference_entries == ()
+    assert result.reference_region.status is ReferenceRegionStatus.FOUND
+    assert len(result.reference_entries) == 31
     blocks = {block.block_id: block for block in result.text_blocks}
     heading = blocks[result.reference_region.heading_block_id]
     assert heading.source_location.page_number == 73
     assert result.citation_groups
     assert all(blocks[span.block_id].source_location.page_number < 73
                for group in result.citation_groups for span in group.source_spans)
-    assert any(item.code == "CITATION_REGION_UNCERTAIN" for item in result.diagnostics)
+    assert result.extraction_status.value == "PARTIAL"

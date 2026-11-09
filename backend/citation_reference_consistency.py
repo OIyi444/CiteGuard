@@ -162,6 +162,7 @@ def check_consistency(result: ParsingResult, matching: MatchingResult) -> Consis
         for group in result.citation_groups)
 
     missing_indices = {}
+    uncertain_indices = {}
     for occurrence in result.citation_occurrences:
         decision = decisions[occurrence.citation_id]
         if occurrence.detection_status is not CitationDetectionStatus.RECOGNISED:
@@ -187,10 +188,23 @@ def check_consistency(result: ParsingResult, matching: MatchingResult) -> Consis
                     "reliably_extracted_citation_has_no_reference_candidate")
         elif decision.status in (MatchStatus.UNMATCHED, MatchStatus.UNRESOLVED,
                                  MatchStatus.AMBIGUOUS):
-            add(IssueType.CITATION_REFERENCE_UNCERTAIN, FindingState.REVIEW_REQUIRED,
-                (occurrence.citation_id,), candidate_ids,
-                date_evidence + candidate_dates + (decision.reason,),
-                "citation_reference_link_requires_review")
+            # 同一作者日期的重复 citation 共享一项待复核问题，但原始 ID 和 SourceSpan 全保留。
+            # 候选项或不确定原因不同则必须分开，避免掩盖不同的匹配证据。
+            key = (decision.status, decision.reason, candidate_ids,
+                   _missing_key(occurrence, decision))
+            if key in uncertain_indices:
+                index = uncertain_indices[key]
+                existing = findings[index]
+                findings[index] = replace(
+                    existing,
+                    citation_ids=existing.citation_ids + (occurrence.citation_id,),
+                    source_spans=existing.source_spans + occurrence.source_spans)
+            else:
+                uncertain_indices[key] = add(
+                    IssueType.CITATION_REFERENCE_UNCERTAIN, FindingState.REVIEW_REQUIRED,
+                    (occurrence.citation_id,), candidate_ids,
+                    date_evidence + candidate_dates + (decision.reason,),
+                    "citation_reference_link_requires_review")
 
     linked = {candidate.reference_id for decision in matching.decisions
               if decision.status in (MatchStatus.DIRECT, MatchStatus.PROBABLE)

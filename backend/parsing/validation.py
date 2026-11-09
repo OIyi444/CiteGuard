@@ -4,6 +4,7 @@
 
 from dataclasses import fields, is_dataclass
 from enum import Enum
+from functools import cache
 from math import isfinite
 import re
 from types import UnionType
@@ -20,6 +21,12 @@ from .offsets import LogicalTextWindow, OffsetMap
 
 class ContractValidationError(ValueError):
     """A proposed parsing-contract invariant was violated."""
+
+
+@cache
+def _dataclass_hints(model_type):
+    """同一 Schema Class 的 type hints 固定，避免按每个字符重复解析 annotation。"""
+    return get_type_hints(model_type)
 
 
 def _require(condition: bool, message: str) -> None:
@@ -52,7 +59,7 @@ def _type_check(value, expected, path: str) -> None:
         _require(isinstance(value, expected), f"{path}: invalid {expected.__name__}")
     elif isinstance(expected, type) and is_dataclass(expected):
         _require(isinstance(value, expected), f"{path}: expected {expected.__name__}")
-        hints = get_type_hints(expected)
+        hints = _dataclass_hints(expected)
         for field in fields(expected):
             _type_check(getattr(value, field.name), hints[field.name], f"{path}.{field.name}")
     elif expected is int:
