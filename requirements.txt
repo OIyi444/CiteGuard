@@ -9,3 +9,5 @@ pypdf==6.21.2
 PyMuPDF==1.28.2
 # Crossref metadata requests with separate connection/read timeouts.
 requests==2.34.2
+# Validate and re-encode account profile pictures.
+Pillow==13.0.0

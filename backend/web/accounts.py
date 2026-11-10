@@ -3,15 +3,18 @@
 import hmac
 import re
 import secrets
+from datetime import date, datetime, timezone
 
-from flask import abort, current_app, flash, make_response, redirect, render_template, request, session, url_for
+from flask import abort, current_app, flash, make_response, redirect, render_template, request, send_file, session, url_for
 from mysql.connector import Error, IntegrityError
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.utils.email import is_valid_email
 from backend.report_store import (
     SavedReportInvalid, count_records, delete_record, get_saved_report, list_records,
 )
+from backend.web.profile_assets import AvatarTooLarge, InvalidAvatar, MAX_AVATAR_BYTES, avatar_path, save_avatar
 
 
 HISTORY_PAGE_SIZE = 10  # 与 History 的有界 SQL 查询及页码导航共用。
@@ -316,19 +319,134 @@ def _account_for_page(get_connection):
     return student, None
 
 
-def handle_profile(get_connection):
-    """显示现有 StudentAccount 字段，不提供 Edit Profile 或历史统计。"""
+def _profile_token():
+    if "profile_csrf" not in session:
+        session["profile_csrf"] = secrets.token_urlsafe(32)
+    return session["profile_csrf"]
 
-    student, response = _account_for_page(get_connection)
-    if response is not None:
-        return response
+
+def _profile_page(student, message=None, status=200):
+    """Username 和 Picture 表单共用现有 Profile 页面及反馈。"""
+
     student_id, username, email, created_at = student
     response = make_response(render_template(
         "profile.html", student_id=student_id, username=username,
         email=email or "Not available",
-        member_since=created_at.strftime("%d %b %Y") if created_at else "Not available"))
+        member_since=created_at.strftime("%d %b %Y") if created_at else "Not available",
+        profile_csrf=_profile_token(), profile_message=message), status)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def handle_profile(get_connection):
+    """显示当前 StudentAccount，Email 保持只读。"""
+
+    student, response = _account_for_page(get_connection)
+    return response if response is not None else _profile_page(student)
+
+
+def handle_update_username(get_connection):
+    """仅用 Session student_id 更新本账户用户名；DB 的 ci UNIQUE 处理并发冲突。"""
+
+    student, response = _account_for_page(get_connection)
+    if response is not None:
+        return response
+    expected = session.get("profile_csrf", "")
+    if not expected or not hmac.compare_digest(request.form.get("csrf_token", ""), expected):
+        abort(403)
+    username = request.form.get("username", "")
+    if username != username.strip() or not re.fullmatch(r"[A-Za-z0-9._-]{3,50}", username):
+        return _profile_page(student, "Username must be 3–50 characters using letters, numbers, dots, underscores or hyphens, with no surrounding spaces.", 400)
+    if username == student[1]:
+        return redirect(url_for("student_profile"), code=303)
+
+    connection = cursor = None
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+        cursor.execute("SELECT student_id FROM StudentAccount WHERE username = %s "
+                       "AND student_id <> %s LIMIT 1", (username, student[0]))
+        if cursor.fetchone():
+            return _profile_page(student, "Username is already taken.", 409)
+        cursor.execute("UPDATE StudentAccount SET username = %s WHERE student_id = %s",
+                       (username, student[0]))
+        connection.commit()
+    except (Error, ValueError) as error:
+        if connection:
+            try:
+                connection.rollback()
+            except Error:
+                pass
+        if isinstance(error, IntegrityError) and error.errno == 1062:
+            return _profile_page(student, "Username is already taken.", 409)
+        current_app.logger.warning("Username update failed: %s (errno=%s)",
+                                   type(error).__name__, getattr(error, "errno", None))
+        return _profile_page(student, "Could not update username. Please try again.", 503)
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+    flash("Username updated.", "profile_success")
+    return redirect(url_for("student_profile"), code=303)
+
+
+def handle_profile_picture(get_connection):
+    """只读取或替换当前账户在 instance/avatars 中的 re-encoded 图片。"""
+
+    student, response = _account_for_page(get_connection)
+    if response is not None:
+        return response
+    if request.method == "GET":
+        picture = avatar_path(current_app.instance_path, student[0])
+        if not picture.is_file():
+            abort(404)
+        result = make_response(send_file(picture, mimetype="image/webp"))
+        result.headers["Cache-Control"] = "no-store"
+        return result
+
+    request.max_content_length = MAX_AVATAR_BYTES + 64 * 1024
+    request.max_form_memory_size = 64 * 1024
+    request.max_form_parts = 3
+    try:
+        expected = session.get("profile_csrf", "")
+        if not expected or not hmac.compare_digest(request.form.get("csrf_token", ""), expected):
+            abort(403)
+        picture = request.files.get("picture")
+        if picture is None:
+            return _profile_page(student, "Choose a picture to upload.", 400)
+        save_avatar(picture, current_app.instance_path, student[0])
+    except RequestEntityTooLarge:
+        return _profile_page(student, "Choose a picture no larger than 2 MB.", 413)
+    except AvatarTooLarge as error:
+        return _profile_page(student, str(error), 413)
+    except InvalidAvatar as error:
+        return _profile_page(student, str(error), 400)
+    except OSError as error:
+        current_app.logger.warning("Profile picture save failed: %s", type(error).__name__)
+        return _profile_page(student, "Could not save picture. Please try again.", 503)
+    flash("Profile picture updated.", "profile_success")
+    return redirect(url_for("student_profile"), code=303)
+
+
+def _history_filters(values):
+    """只接受已有 style 和 ISO 日期；查询、分页与删除后跳转共用这些值。"""
+
+    style = values.get("style", "")
+    date_text = values.get("date", "")
+    if style not in ("", "APA7", "IEEE"):
+        abort(400)
+    filters = {"citation_style": style} if style else {}
+    if date_text:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_text):
+            abort(400)
+        try:
+            filters["checked_on"] = date.fromisoformat(date_text)
+        except ValueError:
+            abort(400)
+        if filters["checked_on"] > datetime.now(timezone.utc).date():
+            abort(400)
+    return style, date_text, filters
 
 
 def handle_history(get_connection):
@@ -340,13 +458,14 @@ def handle_history(get_connection):
     page = request.args.get("page", 1, type=int)
     if page < 1:
         abort(404)
+    style, date_text, filters = _history_filters(request.args)
     try:
-        total_records = count_records(get_connection, student[0])
+        total_records = count_records(get_connection, student[0], **filters)
         total_pages = max(1, (total_records + HISTORY_PAGE_SIZE - 1) // HISTORY_PAGE_SIZE)
         if page > total_pages:
             abort(404)
         records = list_records(get_connection, student[0], limit=HISTORY_PAGE_SIZE,
-                               offset=(page - 1) * HISTORY_PAGE_SIZE)
+                               offset=(page - 1) * HISTORY_PAGE_SIZE, **filters)
     except (Error, ValueError) as error:
         current_app.logger.warning("History load failed: %s (errno=%s)",
                                    type(error).__name__, getattr(error, "errno", None))
@@ -357,6 +476,8 @@ def handle_history(get_connection):
     response = make_response(render_template(
         "history.html", username=student[1], records=records, page=page,
         total_pages=total_pages, page_numbers=range(page_start, page_end + 1),
+        selected_style=style, selected_date=date_text,
+        maximum_history_date=datetime.now(timezone.utc).date().isoformat(),
         history_delete_csrf=_history_delete_token()))
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -374,11 +495,13 @@ def handle_delete_history(get_connection, check_id):
         abort(403)
     source = request.form.get("source")
     page = max(1, request.form.get("page", 1, type=int))
+    style, date_text, filters = _history_filters(request.form)
 
     def destination():
         if source == "home":
             return url_for("student_home")
-        return url_for("student_history", page=page)
+        return url_for("student_history", page=page, style=style or None,
+                       date=date_text or None)
 
     try:
         deleted = delete_record(get_connection, student[0], check_id)
@@ -393,12 +516,13 @@ def handle_delete_history(get_connection, check_id):
     if source == "home":
         return redirect(url_for("student_home"), code=303)
     try:
-        remaining = count_records(get_connection, student[0])
+        remaining = count_records(get_connection, student[0], **filters)
         last_page = max(1, (remaining + HISTORY_PAGE_SIZE - 1) // HISTORY_PAGE_SIZE)
     except (Error, ValueError):
         # 删除已 commit；若 count 暂时失败，跳回第一页避免指向空的末页。
         last_page = 1
-    return redirect(url_for("student_history", page=min(page, last_page)), code=303)
+    return redirect(url_for("student_history", page=min(page, last_page),
+                            style=style or None, date=date_text or None), code=303)
 
 
 def handle_saved_report(get_connection, check_id):

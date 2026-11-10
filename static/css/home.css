@@ -60,14 +60,20 @@ button, select {
 .avatar {
     display: grid;
     place-items: center;
+    position: relative;
+    overflow: hidden;
     flex: none;
     width: 36px;
     height: 36px;
+    aspect-ratio: 1;
     border-radius: 50%;
     background: #dceaff;
     color: #0d164b;
     font-weight: 700;
 }
+
+.avatar img, .profile-avatar img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.profile-avatar img[hidden], .profile-avatar span[hidden] { display: none; }
 
 .profile-link { color: inherit; text-decoration: none; }
 .avatar.profile-link { color: #0d164b; }
@@ -673,15 +679,52 @@ button, select {
 .profile-avatar {
     display: grid;
     place-items: center;
-    flex: none;
-    width: 72px;
-    height: 72px;
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 1;
     border-radius: 50%;
     background: #dceaff;
     color: #0d164b;
     font-size: 32px;
     font-weight: 700;
 }
+
+.profile-feedback { padding: 12px 16px; border-radius: 6px; margin: 0 0 16px; }
+.profile-feedback.success { background: #e5f5ec; color: #175c39; }
+.profile-feedback.error { background: #fff0ee; color: #9b2424; }
+.profile-picture-form { display: flex; align-items: center; gap: 20px; width: 100%; }
+.profile-picture-form input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.profile-avatar-frame { position: relative; display: block; flex: none; width: 72px; height: 72px; }
+.profile-picture-edit {
+    position: absolute; right: -4px; bottom: -4px; z-index: 1;
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 4px;
+    border: 2px solid #fff; border-radius: 50%; background: #0968f7; color: #fff;
+    box-shadow: 0 1px 4px #0d164b40; cursor: pointer;
+}
+.profile-picture-edit svg { width: 17px; height: 17px; }
+.profile-overview-text { min-width: 0; overflow-wrap: anywhere; }
+.profile-picture-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.profile-picture-actions[hidden], .profile-edit-actions[hidden], .profile-inline-edit[hidden] { display: none; }
+.profile-picture-actions button, .profile-edit-actions button {
+    padding: 7px 12px; border: 1px solid #1769e8; border-radius: 5px;
+    background: #1769e8; color: #fff; font: inherit; cursor: pointer;
+}
+.profile-picture-form button[hidden] { display: none; }
+.profile-picture-form button:focus-visible, .profile-inline-edit:focus-visible,
+.profile-edit-actions button:focus-visible { outline: 3px solid #85b5ff; outline-offset: 2px; }
+#profile-picture-name { color: #536c92; font-size: 13px; overflow-wrap: anywhere; }
+.profile-fields dd.profile-username-control { padding: 0; border: 0; }
+.profile-username-field { display: flex; align-items: center; gap: 8px; min-height: 45px; padding: 5px 7px 5px 12px; border: 1px solid #cfdcee; border-radius: 5px; }
+.profile-username-field:focus-within { border-color: #1769e8; }
+.profile-username-field > svg { flex: none; width: 20px; height: 20px; color: #8190a7; }
+.profile-username-field input { flex: 1; min-width: 0; padding: 5px 0; border: 0; outline: 0; background: transparent; color: #536c92; font: inherit; }
+.profile-username-field input:not([readonly]) { color: #0d164b; }
+.profile-inline-edit { display: grid; place-items: center; flex: none; width: 31px; height: 31px; border: 0; border-radius: 6px; background: #e8f1ff; color: #0968f7; cursor: pointer; }
+.profile-inline-edit svg { width: 17px; height: 17px; }
+.profile-edit-actions { display: flex; gap: 8px; margin-top: 10px; }
+.profile-edit-actions button[type="button"] { background: #fff; color: #1769e8; }
 
 .account-overview h2, .account-information h2, .history-card h2 {
     margin: 0;
@@ -697,6 +740,44 @@ button, select {
     margin-top: 24px;
     padding: 28px;
 }
+
+.history-toolbar, .history-filters {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.history-toolbar { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+.history-filters { justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.history-filters select, .history-date-control input {
+    height: 38px;
+    border: 1px solid #cbdaf0;
+    border-radius: 5px;
+    background: #fff;
+    color: #243858;
+    font: inherit;
+    font-size: 13px;
+}
+.history-filters select { width: 162px; padding: 0 10px; }
+.history-date-control { position: relative; }
+.history-date-control input { width: 162px; padding: 0 38px 0 10px; }
+.history-date-control input::-webkit-calendar-picker-indicator { opacity: 0; }
+.history-date-control button {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #42658e;
+    cursor: pointer;
+}
+.history-date-control button:hover { background: #edf5ff; }
+.history-date-control svg { width: 19px; height: 19px; }
+.history-clear-date { color: #0968f7; font-size: 13px; white-space: nowrap; }
 
 .profile-fields {
     display: grid;
@@ -832,15 +913,18 @@ select:focus-visible {
         padding: 20px 14px;
     }
 
+    .history-toolbar { align-items: stretch; }
+    .history-filters { justify-content: flex-start; }
+
     .profile-fields {
         grid-template-columns: 1fr;
     }
 }
 
 @media (max-width: 380px) {
-    .avatar {
-        display: none;
-    }
+    .topbar-inner { gap: 8px; padding-inline: 10px; }
+    .account { gap: 6px; }
+    .username { max-width: 60px; }
 
     .brand {
         font-size: 14px;

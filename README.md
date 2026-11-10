@@ -1,6 +1,6 @@
 # CiteGuard — Development Guide（开发说明）
 
-CiteGuard 是使用 Flask、MySQL、HTML、CSS 和 JavaScript 开发的学术 Citation/Reference 检查项目，当前支持 APA 7th Edition、IEEE、DOCX 与 selectable-text PDF。Home 的 Check 按钮调用 `/check`，显示报告并尝试保存到 MySQL；History 可列出并重开当前账户的保存报告，Profile 可只读查看账号资料。数据库不可用时仍可查看本次检查结果，但会明确提示保存未获确认。旧 `/upload` 仍提供原有文字提取 JSON。扫描式 PDF、OCR、图片内 citation、混合 citation style 和自动修改文件不在当前范围。
+CiteGuard 是使用 Flask、MySQL、HTML、CSS 和 JavaScript 开发的学术 Citation/Reference 检查项目，当前支持 APA 7th Edition、IEEE、DOCX 与 selectable-text PDF。Home 的 Check 按钮调用 `/check`，显示报告并尝试保存到 MySQL；History 可列出并重开当前账户的保存报告，Profile 可修改 Username 和头像，Email 仍为只读。数据库不可用时仍可查看本次检查结果，但会明确提示保存未获确认。旧 `/upload` 仍提供原有文字提取 JSON。扫描式 PDF、OCR、图片内 citation、混合 citation style 和自动修改文件不在当前范围。
 
 ## Project Folder Structure（项目目录）
 
@@ -19,6 +19,7 @@ CiteGuard/
 │   ├── checking_pipeline.py
 │   ├── checking_report.py
 │   ├── report_store.py        # MySQL Report transaction 与 owner 查询
+│   ├── web/profile_assets.py  # 头像校验和私有文件储存
 │   ├── textual_rule_checking.py
 │   └── crossref_verification.py
 ├── tools/inspect_document.py
@@ -30,10 +31,11 @@ CiteGuard/
 ├── static/js/report.js        # 即时／保存报告共用的安全渲染
 ├── static/js/saved_report.js  # History 重开报告
 ├── static/js/navigation.js    # 共用 Logout 对话框
+├── static/js/profile.js       # Profile 图片预览与 Username 取消编辑
 └── requirements.txt
 ```
 
-内部 Python import 使用 `backend.*`。`CiteGuard` 产品名称、项目目录和 MySQL 名称没有改动。请先阅读 [Backend Developer Guide](docs/BACKEND_DEVELOPER_GUIDE.md) 理解处理流程；[Step 10 MySQL History Guide](docs/step10_mysql_history.md) 说明保存、重开和权限；[V1 Performance and Matching Review](docs/V1_PERFORMANCE_MATCHING_CROSSREF_REVIEW.md) 保留上一阶段的实测；[V1 Crossref, PDF and Report Review](docs/V1_CROSSREF_PDF_REFERENCE_REPORT_REVIEW.md) 记录随后完成的修正与证据；[Known Issues](docs/KNOWN_ISSUES.md) 记录暂缓问题；[Future Enhancements](docs/FUTURE_ENHANCEMENTS.md) 只记录以后可能考虑的功能。
+内部 Python import 使用 `backend.*`。`CiteGuard` 产品名称、项目目录和 MySQL 名称没有改动。请先阅读 [Backend Developer Guide](docs/BACKEND_DEVELOPER_GUIDE.md) 理解处理流程；[Step 10 MySQL History Guide](docs/step10_mysql_history.md) 说明保存、重开和权限；[V1 Profile 编辑说明](docs/V1_PROFILE_USERNAME_AVATAR.md) 说明头像及 Username 更新；[V1 Performance and Matching Review](docs/V1_PERFORMANCE_MATCHING_CROSSREF_REVIEW.md) 保留上一阶段的实测；[V1 Crossref, PDF and Report Review](docs/V1_CROSSREF_PDF_REFERENCE_REPORT_REVIEW.md) 记录随后完成的修正与证据；[Known Issues](docs/KNOWN_ISSUES.md) 记录暂缓问题；[Future Enhancements](docs/FUTURE_ENHANCEMENTS.md) 只记录以后可能考虑的功能。
 
 ## Dependencies（依赖）
 

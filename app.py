@@ -27,6 +27,7 @@ from backend.utils.email import is_valid_email
 from backend.web import accounts as account_routes
 from backend.web import google_auth as google_routes
 from backend.web import password_reset as password_routes
+from backend.web.profile_assets import avatar_path
 
 
 app = Flask(__name__)
@@ -180,6 +181,25 @@ def student_home():
 @app.get("/profile")
 def student_profile():
     return account_routes.handle_profile(get_connection)
+
+
+@app.post("/profile/username")
+def update_profile_username():
+    return account_routes.handle_update_username(get_connection)
+
+
+@app.route("/profile/picture", methods=["GET", "POST"])
+def profile_picture():
+    return account_routes.handle_profile_picture(get_connection)
+
+
+@app.context_processor
+def profile_picture_context():
+    """所有既有页面的 Header 使用同一账户图片；无图片时保留首字母。"""
+
+    student_id = session.get("student_id")
+    picture = avatar_path(app.instance_path, student_id) if student_id is not None else None
+    return {"profile_picture_url": url_for("profile_picture") if picture and picture.is_file() else None}
 
 
 @app.get("/history")

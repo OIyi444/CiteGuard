@@ -1,6 +1,6 @@
 """用现有 MySQL 表保存及读取 Checking Report，不依赖 Flask。"""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 import json
 
 from mysql.connector import Error
@@ -76,7 +76,27 @@ def save_report(get_connection, student_id: int, report: dict) -> int:
         _close(connection, cursor)
 
 
-def list_records(get_connection, student_id: int, *, limit=None, offset=0) -> list[dict]:
+def _record_where(student_id: int, citation_style: str | None, checked_on: date | None):
+    """Count 与分页使用相同的 owner/style/UTC 日期条件，避免页数与记录不一致。"""
+
+    clauses = ["r.student_id = %s"]
+    values = [student_id]
+    if citation_style is not None:
+        if citation_style not in ("APA7", "IEEE"):
+            raise ValueError("Unsupported citation style filter")
+        clauses.append("r.citation_style = %s")
+        values.append(citation_style)
+    if checked_on is not None:
+        if type(checked_on) is not date:
+            raise ValueError("checked_on must be a date")
+        start = datetime.combine(checked_on, time.min)
+        clauses.extend(("r.chcecked_at >= %s", "r.chcecked_at < %s"))
+        values.extend((start, start + timedelta(days=1)))
+    return " AND ".join(clauses), tuple(values)
+
+
+def list_records(get_connection, student_id: int, *, limit=None, offset=0,
+                 citation_style=None, checked_on=None) -> list[dict]:
     """按时间和 check_id 排序，读取该账户有完整 Report 的记录。"""
 
     if limit is not None and (type(limit) is not int or limit < 1):
@@ -84,6 +104,7 @@ def list_records(get_connection, student_id: int, *, limit=None, offset=0) -> li
     if type(offset) is not int or offset < 0:
         raise ValueError("offset must be a nonnegative integer")
 
+    where, values = _record_where(student_id, citation_style, checked_on)
     connection = get_connection()
     cursor = None
     try:
@@ -92,9 +113,8 @@ def list_records(get_connection, student_id: int, *, limit=None, offset=0) -> li
             "SELECT r.check_id, r.document_name, r.document_type, r.citation_style, "
             "r.chcecked_at FROM CheckingRecord AS r "
             "JOIN CheckingReport AS p ON p.check_id = r.check_id "
-            "WHERE r.student_id = %s "
+            f"WHERE {where} "
             "ORDER BY r.chcecked_at DESC, r.check_id DESC")
-        values = (student_id,)
         if limit is not None:
             sql += " LIMIT %s OFFSET %s"
             values += (limit, offset)
@@ -106,9 +126,11 @@ def list_records(get_connection, student_id: int, *, limit=None, offset=0) -> li
         _close(connection, cursor)
 
 
-def count_records(get_connection, student_id: int) -> int:
+def count_records(get_connection, student_id: int, *, citation_style=None,
+                  checked_on=None) -> int:
     """为 History 分页统计当前账户同时有 Record 和 Report 的条数。"""
 
+    where, values = _record_where(student_id, citation_style, checked_on)
     connection = get_connection()
     cursor = None
     try:
@@ -116,7 +138,7 @@ def count_records(get_connection, student_id: int) -> int:
         cursor.execute(
             "SELECT COUNT(*) FROM CheckingRecord AS r "
             "JOIN CheckingReport AS p ON p.check_id = r.check_id "
-            "WHERE r.student_id = %s", (student_id,))
+            f"WHERE {where}", values)
         return cursor.fetchone()[0]
     finally:
         _close(connection, cursor)

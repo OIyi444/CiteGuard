@@ -7,7 +7,7 @@
             <span>CiteGuard</span>
         </a>
         <div class="account">
-            <a class="avatar profile-link" href="{{ url_for('student_profile') }}" aria-label="Profile">{{ username[0]|upper }}</a>
+            <a class="avatar profile-link" href="{{ url_for('student_profile') }}" aria-label="Profile">{% if profile_picture_url %}<img src="{{ profile_picture_url }}" alt="">{% else %}{{ username[0]|upper }}{% endif %}</a>
             <a class="username profile-link" href="{{ url_for('student_profile') }}">{{ username }}</a>
             <form id="logout-form" method="post" action="{{ url_for('logout') }}">
                 <button class="logout-button" type="submit">Logout</button>

@@ -39,6 +39,11 @@ def test_real_opposite_style_blocks_before_crossref(name, selected, detected):
         with pytest.raises(CitationStyleMismatch) as error:
             check_document(data, name, selected, "style-test", verify_crossref=True)
     assert error.value.detected is detected
+    names = {CitationStyle.APA7: "APA 7th Edition", CitationStyle.IEEE: "IEEE"}
+    assert str(error.value) == (
+        f"Citation Style Mismatch: This document appears to use {names[detected]}, "
+        f"but {names[selected]} was selected."
+    )
     crossref.assert_not_called()
 
 

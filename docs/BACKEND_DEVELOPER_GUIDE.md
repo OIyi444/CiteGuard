@@ -160,7 +160,7 @@ HTTP 429/5xx 的 `_request()` 最多尝试三次。有效 `Retry-After` 秒数�
 
 ## 18. Step 9 Frontend UI（网页整合）
 
-`templates/home_placeholder.html` 保留 Home 上传区，并在同页提供 Report view。Step 10 把共用画面和 `renderReport()`／`renderFindingDetail()` 分别放在 `templates/_report_view.html` 与 `static/js/report.js`，供即时结果和保存报告共同使用。用户文字始终用 `textContent` 放入 DOM，不当成 HTML。`GET /profile` 只读现有 `StudentAccount` 字段；`GET /history` 现在列真实的保存记录。共用页头和 Logout 对话框分别在 `templates/_app_header.html`、`templates/_logout_dialog.html`。Step 9 原始界面说明见 [Step 9 Frontend Guide](step9_frontend_ui.md)，暂缓问题见 [Known Issues](KNOWN_ISSUES.md)。
+`templates/home_placeholder.html` 保留 Home 上传区，并在同页提供 Report view。Step 10 把共用画面和 `renderReport()`／`renderFindingDetail()` 分别放在 `templates/_report_view.html` 与 `static/js/report.js`，供即时结果和保存报告共同使用。用户文字始终用 `textContent` 放入 DOM，不当成 HTML。`GET /profile` 读取现有 `StudentAccount` 字段；V1 后续单独授权的 `POST /profile/username` 更新 Username，`GET/POST /profile/picture` 读取或替换头像，Email 仍只读。头像校验与私有储存在 `backend/web/profile_assets.py`，前端预览在 `static/js/profile.js`；详见 [V1 Profile 编辑说明](V1_PROFILE_USERNAME_AVATAR.md)。`GET /history` 列真实的保存记录。共用页头和 Logout 对话框分别在 `templates/_app_header.html`、`templates/_logout_dialog.html`。Step 9 原始界面说明见 [Step 9 Frontend Guide](step9_frontend_ui.md)，暂缓问题见 [Known Issues](KNOWN_ISSUES.md)。
 
 ## 19. Step 10 MySQL History（报告保存和账户权限）
 

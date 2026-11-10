@@ -1,6 +1,6 @@
 """V1 History 删除：owner、CSRF、transaction 和分页边界。"""
 
-from datetime import datetime
+from datetime import date, datetime
 from unittest.mock import Mock, patch
 
 from mysql.connector import Error
@@ -59,6 +59,20 @@ def test_owned_delete_redirects_home_or_adjusted_last_page(client):
     assert [call.args[1:] for call in remove.call_args_list] == [(7, 42), (7, 43)]
     with client.session_transaction() as saved:
         assert any(category == "history_success" for category, _ in saved["_flashes"])
+
+
+def test_filtered_delete_preserves_filters_and_adjusts_last_page(client):
+    sign_in(client)
+    with patch("app.get_connection", return_value=account_connection()), patch(
+            "backend.web.accounts.delete_record", return_value=True), patch(
+            "backend.web.accounts.count_records", return_value=10) as counted:
+        response = client.post("/history/43/delete", data={
+            "csrf_token": "valid-delete-token", "source": "history", "page": "2",
+            "style": "APA7", "date": "2026-11-07"})
+    assert response.status_code == 303
+    assert response.location.endswith("/history?page=1&style=APA7&date=2026-11-07")
+    assert counted.call_args.kwargs == {"citation_style": "APA7",
+                                       "checked_on": date(2026, 11, 7)}
 
 
 def test_cross_account_or_missing_record_is_not_deleted(client):

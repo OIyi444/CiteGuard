@@ -393,7 +393,7 @@ test("Style mismatch message stays on Home and no Report is rendered", async () 
     vm.runInContext("chooseFile(sampleFile)", context);
     elements["citation-style"].value = "apa7";
     context.fetch = async () => ({ok: false, status: 422, json: async () => ({
-        message: "Citation Style Mismatch: The uploaded document appears to use IEEE referencing, but APA 7th Edition was selected. Please choose the appropriate citation style and try again."})});
+        message: "Citation Style Mismatch: This document appears to use IEEE, but APA 7th Edition was selected."})});
     await elements["check-button"].listeners.click();
     assert.match(elements["upload-error"].textContent, /Citation Style Mismatch/);
     assert.equal(elements["upload-error"].hidden, false);

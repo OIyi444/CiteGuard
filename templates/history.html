@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
     <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/history_delete.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/history_filters.js') }}" defer></script>
 </head>
 <body>
     {% include '_app_header.html' %}
@@ -14,7 +15,26 @@
         <h1>History</h1>
         <p class="page-subtitle">Review your previous document checks and reopen their reports.</p>
         <section class="history-card" aria-labelledby="history-list-title">
-            <h2 id="history-list-title">Previous checks</h2>
+            <div class="history-toolbar">
+                <h2 id="history-list-title">Previous checks</h2>
+                <form class="history-filters" id="history-filters" method="get" action="{{ url_for('student_history') }}">
+                    <label class="visually-hidden" for="history-style">Citation Style</label>
+                    <select id="history-style" name="style">
+                        <option value="" {% if not selected_style %}selected{% endif %}>All Styles</option>
+                        <option value="APA7" {% if selected_style == 'APA7' %}selected{% endif %}>APA 7th Edition</option>
+                        <option value="IEEE" {% if selected_style == 'IEEE' %}selected{% endif %}>IEEE</option>
+                    </select>
+                    <div class="history-date-control">
+                        <label class="visually-hidden" for="history-date">Date</label>
+                        <input id="history-date" name="date" type="date" lang="en-GB" value="{{ selected_date }}" max="{{ maximum_history_date }}" aria-label="Filter by checking date">
+                        <button id="history-date-picker" type="button" aria-label="Open date picker" title="Choose a date">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+                        </button>
+                    </div>
+                    {% if selected_date %}<a class="history-clear-date" href="{{ url_for('student_history', style=selected_style or None) }}">Clear date</a>{% endif %}
+                    <noscript><button type="submit">Apply filters</button></noscript>
+                </form>
+            </div>
             {% for category, message in get_flashed_messages(with_categories=true, category_filter=['history_success', 'history_error']) %}
             <p class="history-feedback {{ category }}" role="status">{{ message }}</p>
             {% endfor %}
@@ -41,8 +61,13 @@
                     </tr>
                     {% else %}
                     <tr><td class="empty-history" colspan="4">
+                        {% if selected_style or selected_date %}
+                        <strong>No checks match these filters.</strong>
+                        Try another style or date.
+                        {% else %}
                         <strong>No saved checks yet.</strong>
                         Your completed checks will appear here.
+                        {% endif %}
                     </td></tr>
                     {% endfor %}
                     </tbody>
@@ -50,16 +75,18 @@
             </div>
             {% if total_pages > 1 %}
             <nav class="history-pagination" aria-label="History pages">
-                {% if page > 1 %}<a aria-label="Previous page" href="{{ url_for('student_history', page=page-1) }}">&#9664;</a>{% else %}<span aria-label="Previous page" aria-disabled="true">&#9664;</span>{% endif %}
+                {% if page > 1 %}<a aria-label="Previous page" href="{{ url_for('student_history', page=page-1, style=selected_style or None, date=selected_date or None) }}">&#9664;</a>{% else %}<span aria-label="Previous page" aria-disabled="true">&#9664;</span>{% endif %}
                 {% for number in page_numbers %}
-                {% if number == page %}<span class="active" aria-current="page">{{ number }}</span>{% else %}<a href="{{ url_for('student_history', page=number) }}">{{ number }}</a>{% endif %}
+                {% if number == page %}<span class="active" aria-current="page">{{ number }}</span>{% else %}<a href="{{ url_for('student_history', page=number, style=selected_style or None, date=selected_date or None) }}">{{ number }}</a>{% endif %}
                 {% endfor %}
-                {% if page < total_pages %}<a aria-label="Next page" href="{{ url_for('student_history', page=page+1) }}">&#9654;</a>{% else %}<span aria-label="Next page" aria-disabled="true">&#9654;</span>{% endif %}
+                {% if page < total_pages %}<a aria-label="Next page" href="{{ url_for('student_history', page=page+1, style=selected_style or None, date=selected_date or None) }}">&#9654;</a>{% else %}<span aria-label="Next page" aria-disabled="true">&#9654;</span>{% endif %}
             </nav>
             {% endif %}
         </section>
     </main>
     {% set delete_source = 'history' %}
+    {% set delete_style = selected_style %}
+    {% set delete_date = selected_date %}
     {% include '_delete_history_dialog.html' %}
     {% include '_logout_dialog.html' %}
 </body>

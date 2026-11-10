@@ -37,9 +37,8 @@ class CitationStyleMismatch(ValueError):
         self.detected = detected
         names = {CitationStyle.APA7: "APA 7th Edition", CitationStyle.IEEE: "IEEE"}
         super().__init__(
-            "Citation Style Mismatch: The uploaded document appears to use "
-            f"{names[detected]} referencing, but {names[selected]} was selected. "
-            "Please choose the appropriate citation style and try again."
+            "Citation Style Mismatch: This document appears to use "
+            f"{names[detected]}, but {names[selected]} was selected."
         )
 
 

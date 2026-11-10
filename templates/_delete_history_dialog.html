@@ -8,6 +8,10 @@
         <input type="hidden" name="csrf_token" value="{{ history_delete_csrf }}">
         <input type="hidden" name="source" value="{{ delete_source }}">
         <input type="hidden" name="page" value="{{ page|default(1) }}">
+        {% if delete_source == 'history' %}
+        <input type="hidden" name="style" value="{{ delete_style }}">
+        <input type="hidden" name="date" value="{{ delete_date }}">
+        {% endif %}
         <div class="delete-actions">
             <button class="delete-cancel" id="delete-cancel" type="button">Cancel</button>
             <button class="delete-confirm" type="submit">Delete</button>

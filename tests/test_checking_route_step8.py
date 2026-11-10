@@ -151,7 +151,9 @@ def test_clear_style_mismatch_stays_on_upload_without_crossref_or_save(client, n
     assert response.status_code == 422
     assert set(response.get_json()) == {"message"}
     assert "Citation Style Mismatch" in response.get_json()["message"]
-    assert "Please choose" in response.get_json()["message"]
+    assert "appears to use" in response.get_json()["message"]
+    assert "was selected." in response.get_json()["message"]
+    assert "Please choose" not in response.get_json()["message"]
     save.assert_not_called()
     crossref.assert_not_called()
 

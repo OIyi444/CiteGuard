@@ -21,6 +21,8 @@ EXPECTED_ROUTES = {
     ("/reset-password/<token>", "reset_password", ("GET", "POST")),
     ("/home", "student_home", ("GET",)),
     ("/profile", "student_profile", ("GET",)),
+    ("/profile/username", "update_profile_username", ("POST",)),
+    ("/profile/picture", "profile_picture", ("GET", "POST")),
     ("/history", "student_history", ("GET",)),
     ("/history/<int:check_id>/delete", "delete_history_record", ("POST",)),
     ("/report/<int:check_id>", "saved_report", ("GET",)),

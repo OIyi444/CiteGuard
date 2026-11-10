@@ -1,6 +1,6 @@
 # CiteGuard Future Enhancements（未来功能建议）
 
-**状态：**以下三项是以后可能考虑的功能，**不是当前 FYP 的实施要求，也不是正式批准的 Scope 变更**。学生已与 supervisor 讨论意向，但本文件不推断已有正式授权。当前已批准的 Problem Statement、Aim、Objectives、Scope、单一 style selector、Parsing Schema 1.0 和图表均不变。先完成和测试现有系统，再另行评估这些建议。
+**状态：**Mixed Citation Style Support、Automatic Citation Style Detection 与 Email 编辑仍是未来建议，**不是当前 FYP 的实施要求，也不是正式批准的 Scope 变更**。Username 和 Profile Picture 编辑已由学生单独授权实施。当前已批准的 Problem Statement、Aim、Objectives、Scope、单一 style selector、Parsing Schema 1.0 和图表均不变。
 
 ## 1. Mixed Citation Style Support（同一文件混合引用格式）
 
@@ -14,10 +14,10 @@
 
 低可信度、缺少 References、普通方括号数字、复杂 PDF 和混合 style 都可能使自动判断不可靠。未来设计需明确这类情况的处理，以及自动识别如何与混合格式支持协作。现有 selector、Schema 1.0、Flask 上传流程和 Step 7 规则不会因本建议而改变。
 
-## 3. Edit Profile（修改个人资料）
+## 3. Email Editing（未来可能的 Email 编辑）
 
-未来版本可能让已登录用户修改 Username 和 Email。**View Profile（查看个人资料）仍属于当前已批准的功能**；本建议只涉及新增的编辑操作，不能把现有查看功能移出当前 Scope。若将来获准实现，需要明确 Username 唯一性、Email 更改后的验证和重新确认、现有本地／Google 登录身份的关联，以及修改失败时如何保持原账号资料完整。这里不预先决定页面、数据库迁移或身份验证流程，也不在 Step 7 加入实现。
+**View Profile（查看个人资料）仍属于当前已批准的功能**。Username 和 Profile Picture 编辑是在 V1 后续任务中单独获准的功能；当前 Email 只能查看。未来如获准编辑 Email，需要另外设计新地址验证、现有本地／Google 登录身份关联，以及修改失败时如何保持原账号资料完整。本文件不预先决定 Email 编辑的页面、数据库迁移或身份验证流程。
 
 ## Review boundary（审查边界）
 
-这三项建议只记录方向。是否实现、如何验证、是否改变正式项目范围，都需要在当前已批准系统完成与测试后另行决定。这里没有实现代码、准确率测量或正式需求变更。
+上述尚未实施的建议只记录方向。是否实现、如何验证、是否改变正式项目范围，都需要另行决定。这里没有 Email 编辑实现代码、准确率测量或正式需求变更。
