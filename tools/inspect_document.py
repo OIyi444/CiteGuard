@@ -1,6 +1,7 @@
-"""用真实 pipeline 检视本地文件的 ParsingResult、MatchingResult 与 findings。
+"""Inspect local files with the real Parsing, Matching and finding pipeline. / 使用真实处理流程查看本地文件的解析、匹配与 findings。
 
-这是 Developer Inspection Tool；只有显式指定 --json 或 --report-json 才会写文件。"""
+Only explicit --json or --report-json options write output files. / 仅明确指定导出选项时才写入文件。
+"""
 
 import argparse
 from collections import Counter
@@ -20,7 +21,7 @@ from backend.textual_rule_checking import check_textual_rules
 
 
 def _spans(spans, blocks):
-    """显示 SourceSpan 的 raw offset 与对应 DOCX 段落或 PDF 页面。"""
+    """Display SourceSpan offsets with DOCX paragraphs or PDF pages. / 显示原文范围及对应的 DOCX 段落或 PDF 页面。"""
 
     rendered = []
     for span in spans:
@@ -116,7 +117,7 @@ def _match(decision, occurrence, blocks):
 
 
 def _finding(finding, citations, references, blocks):
-    """显示 finding 关联的原始对象，包括同一问题的重复 citation 位置。"""
+    """Display source objects linked to a finding, including repeated citation locations. / 显示 finding 关联的原始对象及重复引用位置。"""
 
     print(f"Finding {finding.finding_id} ({finding.issue_type.value}, {finding.state.value})")
     print(f"  reason: {finding.reason}")
@@ -129,7 +130,7 @@ def _finding(finding, citations, references, blocks):
 
 
 def main(argv=None):
-    """读取 CLI 选项，运行真实 pipeline 一次，再显示指定检查视图。"""
+    """Parse CLI options and run the real pipeline once for selected views. / 读取命令选项，运行一次真实流程并显示指定视图。"""
 
     parser = argparse.ArgumentParser(description="Inspect CiteGuard Schema 1.0 processing output.")
     parser.add_argument("document", type=Path, help="Local DOCX or selectable-text PDF")

@@ -1,1 +1,1 @@
-"""按现有账户流程组织 Flask request handlers，不改变 endpoint 名称。"""
+"""Group existing Flask account handlers without changing endpoints. / 整理现有 Flask 账号处理函数，不改变 endpoint 名称。"""

@@ -1,4 +1,4 @@
-"""处理 Google Sign-In、ExternalIdentity 建立和账号关联。"""
+"""Handle Google sign-in and ExternalIdentity account linking. / 处理 Google 登录与 ExternalIdentity 账号关联。"""
 
 import hmac
 import os
@@ -34,8 +34,7 @@ def google_username_candidate(base, number):
 
 def google_sign_in(student_id, remember=False):
     session.clear()
-    # Use the existing seven-day session for every successful Google sign-in.
-    # 每次 Google 登录成功都使用现有的七天 session。
+    # Use the existing seven-day session for every successful Google sign-in. / 每次 Google 登录成功都使用现有的七天 session。
     session.permanent = True
     session["student_id"] = student_id
     return redirect(url_for("student_home"))

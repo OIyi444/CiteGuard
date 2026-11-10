@@ -1,6 +1,7 @@
-"""为现有 Flask 上传响应提取文字并执行文件安全限制。
+"""Extract text for the legacy Flask upload response with file safety checks. / 为旧上传响应安全地提取文字。
 
-独立的 backend.document_processing 产生带 SourceSpan 的 Schema 1.0 结果，供内部检查使用。"""
+backend.document_processing separately produces Schema 1.0 with SourceSpans. / 结构化处理另由 backend.document_processing 产生带 SourceSpan 的结果。
+"""
 
 from dataclasses import dataclass
 from io import BytesIO
@@ -24,7 +25,7 @@ MAX_TEXT_CHARS = 5_000_000
 
 
 class ExtractionError(ValueError):
-    """The uploaded document cannot be safely extracted."""
+    """Signal a document that cannot be extracted safely. / 表示上传文件无法安全提取。"""
 
 
 @dataclass(frozen=True)
@@ -136,7 +137,7 @@ def _pdf_text(data):
 
 
 def extract_document(data: bytes, filename: str) -> ExtractionResult:
-    """Return the legacy text result without storing the uploaded document."""
+    """Return legacy extracted text without storing the uploaded document. / 返回旧接口的提取结果，不保存上传原文件。"""
     if not data:
         raise ExtractionError("Choose a non-empty DOCX or PDF file.")
     if len(data) > MAX_FILE_BYTES:

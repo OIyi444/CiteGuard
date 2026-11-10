@@ -1,7 +1,7 @@
-"""Step 7：只读检查已识别 Citation 与已分段 journal Reference 的文字规则。
+"""Check selected textual rules for recognised citations and journal references. / 检查已识别引用和期刊文献的选定文字规则。
 
-这里不重新检测 Citation，也不改写 Schema 1.0。找不到可靠 SourceSpan 或
-Reference 边界时，保留不确定性，避免把 parser 的缺口当作格式错误。
+Step 7 does not redetect citations or alter Schema 1.0. / Step 7 不重新识别引用，也不修改 Schema 1.0。
+Unreliable SourceSpans or entry boundaries remain uncertain. / 原文位置或条目边界不可靠时保留不确定性。
 """
 
 from dataclasses import dataclass
@@ -18,7 +18,7 @@ from .parsing.validation import validate_parsing_result
 
 
 class RuleFindingState(str, Enum):
-    """CONFIRMED 有可靠局部证据；REVIEW_REQUIRED 需要人工确认。"""
+    """Separate reliable local evidence from cases needing manual review. / 区分有可靠证据的 CONFIRMED 与需人工确认的 REVIEW_REQUIRED。"""
 
     CONFIRMED = "CONFIRMED"
     REVIEW_REQUIRED = "REVIEW_REQUIRED"
@@ -26,7 +26,7 @@ class RuleFindingState(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class TextualRuleFinding:
-    """一个文字规则问题；同一个 group 内的相关 occurrence IDs 全部保留。"""
+    """Store one rule issue and all related occurrence IDs in its group. / 保存一项规则问题及组合内全部相关引用 ID。"""
 
     finding_id: str
     rule_id: str
@@ -42,7 +42,7 @@ class TextualRuleFinding:
 
 @dataclass(frozen=True, slots=True)
 class TextualRuleResult:
-    """独立于 Parsing Schema 1.0 的 Step 7 检查结果。"""
+    """Keep Step 7 results separate from Parsing Schema 1.0. / 将 Step 7 结果与 Parsing Schema 1.0 分开。"""
 
     document_id: str
     input_schema_version: str
@@ -52,7 +52,7 @@ class TextualRuleResult:
 _UNRELIABLE_FLAGS = {"READING_ORDER_UNCERTAIN", "OVERLAPPING_TEXT",
                      "UNRELIABLE_UNICODE", "UNSUPPORTED_INLINE_CONTENT"}
 def _source_is_safe(spans: tuple[SourceSpan, ...], blocks: dict) -> bool:
-    """只判断 finding 自己的原文位置，不因其他页面 PARTIAL 而丢掉安全证据。"""
+    """Judge this finding's location; PARTIAL elsewhere does not erase safe evidence. / 只判断本项原文位置，其他页面的 PARTIAL 不抹去可靠证据。"""
 
     return bool(spans) and all(
         span.block_id in blocks
@@ -62,7 +62,7 @@ def _source_is_safe(spans: tuple[SourceSpan, ...], blocks: dict) -> bool:
 
 
 def check_textual_rules(result: ParsingResult, matching: MatchingResult) -> TextualRuleResult:
-    """检查可由现有结构证明的 APA7/IEEE 文字规则。
+    """Check APA7/IEEE text rules supported by existing data structures. / 检查现有结构能够证明的 APA7/IEEE 文字规则。
 
     输入为经过 Step 0–5A 的 ParsingResult 与现有 MatchingResult；输出与原结果分开保存。
     每个 group/rule 只报一次，故复杂度约为 O(groups + occurrences + references)。
@@ -104,8 +104,8 @@ def check_textual_rules(result: ParsingResult, matching: MatchingResult) -> Text
                             and item.author_expression is not None
                             and connector in item.author_expression.lower()]
                 if affected:
-                    # 一个 multi-source group 可含多个 occurrence；只报一次并保留全部受影响 ID。
-                    # "Research and Development" 也可能是一个组织作者；需要可靠的两作者匹配。
+                    # Report once per multi-source group and retain every affected occurrence ID. / 多来源引用组合只报一次，保留全部受影响的 ID。
+                    # An organisation may contain "and"; require a reliable two-author match. / 机构名称也可能含 and，因此须有可靠的双作者匹配。
                     supported = all(
                         (decision := decisions.get(citation_id)) is not None
                         and decision.status is MatchStatus.DIRECT
@@ -154,7 +154,7 @@ def check_textual_rules(result: ParsingResult, matching: MatchingResult) -> Text
                     "The APA journal reference is missing a period after its date.")
         else:
             if not raw.endswith(".") and not re.search(r"https?://\S+$", raw, re.I):
-                # IEEE Guide V 3.28.2025 仅豁免 URL 结尾；前文有 URL、末尾为裸 DOI 仍需句点。
+                # IEEE Guide V 3.28.2025 exempts a terminal URL, not a bare DOI at the end. / IEEE 指南仅豁免末尾 URL，末尾裸 DOI 仍需句点。
                 add("IEEE-REF-01", "IEEE_TERMINAL_PERIOD", state, (),
                     (entry.reference_id,), entry.source_spans, entry.raw_text,
                     "The IEEE journal reference is missing a terminal period.")
@@ -165,7 +165,7 @@ def check_textual_rules(result: ParsingResult, matching: MatchingResult) -> Text
                     and pages.field_status is FieldStatus.PRESENT
                     and _source_is_safe(year.source_spans, blocks)
                     and _source_is_safe(pages.source_spans, blocks)):
-                # 用原始 block 顺序和 raw offset 比较；不假设字段都在同一个 TextBlock。
+                # Compare source block order and raw offsets; fields may span TextBlocks. / 按原文 block 顺序与 offset 比较，不假设字段都在同一 TextBlock。
                 year_span, page_span = year.source_spans[0], pages.source_spans[0]
                 year_position = (blocks[year_span.block_id].order_index, year_span.start_offset)
                 page_position = (blocks[page_span.block_id].order_index, page_span.start_offset)

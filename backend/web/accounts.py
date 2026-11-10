@@ -1,4 +1,4 @@
-"""处理注册、本地登录、Home 和 logout；数据库操作保持在 Web 层。"""
+"""Handle account pages and mutations while keeping SQL in the Web layer. / 处理账号页面及修改，并将 SQL 留在 Web 层。"""
 
 import hmac
 import re
@@ -21,7 +21,7 @@ HISTORY_PAGE_SIZE = 10  # 与 History 的有界 SQL 查询及页码导航共用�
 
 
 def _history_delete_token():
-    """Home 与 History 共用此 Session token，POST 时再做恒定时间比较。"""
+    """Share a Session token across Home and History for constant-time POST checks. / Home 与 History 共用 Session token，POST 时做恒定时间比较。"""
 
     if "history_delete_csrf" not in session:
         session["history_delete_csrf"] = secrets.token_urlsafe(32)
@@ -120,8 +120,7 @@ def handle_register(get_connection):
             except Error:
                 pass  # A lost connection may prevent rollback. / 连接中断时可能无法回滚。
 
-        # Handle a UNIQUE conflict that occurs after the earlier checks.
-        # 处理查重之后、写入时发生的 UNIQUE 冲突。
+        # Handle a UNIQUE conflict that occurs after the earlier checks. / 处理查重之后、写入时发生的 UNIQUE 冲突。
         if isinstance(error, IntegrityError) and error.errno == 1062:
             return show("Username or email is already registered.", 409)
 
@@ -163,8 +162,7 @@ def handle_login(get_connection):
     password = request.form.get("password", "")
     remember = request.form.get("stay_signed_in") == "on"
 
-    # Use the same message for a missing account and a wrong password.
-    # 账号不存在或密码错误时使用相同提示。
+    # Use the same message for a missing account and a wrong password. / 账号不存在或密码错误时使用相同提示。
     invalid = "Invalid username or email or password."
 
     if not identifier or not password:
@@ -190,8 +188,7 @@ def handle_login(get_connection):
         student = cursor.fetchone()
 
     except (Error, ValueError):
-        # Do not expose database details to the student.
-        # 不向学生显示数据库错误细节。
+        # Do not expose database details to the student. / 不向学生显示数据库错误细节。
         return render_template(
             "login.html",
             message="Sign in is temporarily unavailable. Please try again.",
@@ -213,8 +210,7 @@ def handle_login(get_connection):
             except Error:
                 pass
 
-    # Verify the stored hash and keep only the student ID in session.
-    # 验证数据库中的密码 hash，session 只保存学生 ID。
+    # Verify the stored hash and keep only the student ID in session. / 验证数据库中的密码 hash，session 只保存学生 ID。
     if student and student[1] and check_password_hash(student[1], password):
         session.clear()
         if remember:
@@ -282,7 +278,7 @@ def handle_home(get_connection):
 
 
 def _account_for_page(get_connection):
-    """读取当前 Session 对应的账户；Profile/History 不信任已删除账户的旧 cookie。"""
+    """Read the Session account; Profile/History reject cookies for deleted accounts. / 读取 Session 账户；Profile 和 History 不信任已删除账户的旧 cookie。"""
 
     student_id = session.get("student_id")
     if student_id is None:
@@ -326,7 +322,7 @@ def _profile_token():
 
 
 def _profile_page(student, message=None, status=200):
-    """Username 和 Picture 表单共用现有 Profile 页面及反馈。"""
+    """Reuse one Profile page and feedback for Username and picture forms. / Username 与头像表单共用现有 Profile 页面及反馈。"""
 
     student_id, username, email, created_at = student
     response = make_response(render_template(
@@ -339,14 +335,14 @@ def _profile_page(student, message=None, status=200):
 
 
 def handle_profile(get_connection):
-    """显示当前 StudentAccount，Email 保持只读。"""
+    """Display the current StudentAccount with read-only Email. / 显示当前账户，Email 保持只读。"""
 
     student, response = _account_for_page(get_connection)
     return response if response is not None else _profile_page(student)
 
 
 def handle_update_username(get_connection):
-    """仅用 Session student_id 更新本账户用户名；DB 的 ci UNIQUE 处理并发冲突。"""
+    """Update only the Session account Username; database uniqueness handles races. / 仅用 Session 的 student_id 更新本账户用户名；数据库唯一约束处理并发冲突。"""
 
     student, response = _account_for_page(get_connection)
     if response is not None:
@@ -392,7 +388,7 @@ def handle_update_username(get_connection):
 
 
 def handle_profile_picture(get_connection):
-    """只读取或替换当前账户在 instance/avatars 中的 re-encoded 图片。"""
+    """Read or replace only this account's re-encoded avatar. / 仅读取或替换当前账户重新编码的头像。"""
 
     student, response = _account_for_page(get_connection)
     if response is not None:
@@ -430,7 +426,7 @@ def handle_profile_picture(get_connection):
 
 
 def _history_filters(values):
-    """只接受已有 style 和 ISO 日期；查询、分页与删除后跳转共用这些值。"""
+    """Validate style and ISO date for queries, paging and delete redirects. / 验证格式与 ISO 日期，供查询、分页及删除后跳转共用。"""
 
     style = values.get("style", "")
     date_text = values.get("date", "")
@@ -450,7 +446,7 @@ def _history_filters(values):
 
 
 def handle_history(get_connection):
-    """只分页显示当前 Session 账户拥有、且已保存 Report 的 CheckingRecord。"""
+    """Page only saved CheckingRecords owned by the Session account. / 仅分页显示 Session 账户拥有且已保存报告的记录。"""
 
     student, response = _account_for_page(get_connection)
     if response is not None:
@@ -484,7 +480,7 @@ def handle_history(get_connection):
 
 
 def handle_delete_history(get_connection, check_id):
-    """认证及 CSRF 通过后，只删除当前账户拥有的这一份检查记录。"""
+    """Delete only one owned check after authentication and CSRF validation. / 认证及 CSRF 验证通过后，仅删除本账户的一份检查。"""
 
     student, response = _account_for_page(get_connection)
     if response is not None:
@@ -519,14 +515,14 @@ def handle_delete_history(get_connection, check_id):
         remaining = count_records(get_connection, student[0], **filters)
         last_page = max(1, (remaining + HISTORY_PAGE_SIZE - 1) // HISTORY_PAGE_SIZE)
     except (Error, ValueError):
-        # 删除已 commit；若 count 暂时失败，跳回第一页避免指向空的末页。
+        # Deletion has committed; if recount fails, return to page one rather than an empty last page. / 删除已提交；重新计数失败时跳回首页，避免落在空末页。
         last_page = 1
     return redirect(url_for("student_history", page=min(page, last_page),
                             style=style or None, date=date_text or None), code=303)
 
 
 def handle_saved_report(get_connection, check_id):
-    """先验证账户，再以 Session student_id 查询这一份 Report 的 ownership。"""
+    """Verify the account before fetching a report by Session ownership. / 先验证账户，再按 Session 所属关系读取报告。"""
 
     student, response = _account_for_page(get_connection)
     if response is not None:

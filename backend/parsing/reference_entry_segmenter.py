@@ -1,6 +1,8 @@
-"""把已识别的参考文献区域分成有序、可追溯的 ReferenceEntry。
+"""Split a detected reference region into ordered, traceable ReferenceEntries. / 将已识别的文献区域分割为有序、可追溯的条目。
 
-APA 同时参考作者日期与 block 结构；IEEE 编号提供较强边界；证据不足时保留 AMBIGUOUS。"""
+APA uses author/date and block structure; IEEE numbering is stronger boundary
+evidence. Uncertain boundaries remain AMBIGUOUS. / APA 结合作者日期与 block；IEEE 编号是较强边界证据；不足时保留不确定状态。
+"""
 
 from collections import Counter
 from dataclasses import replace
@@ -32,7 +34,7 @@ _PAGE_NUMBER = re.compile(r"^(?:\d{1,4}|[ivxlcdm]{1,8})$", re.I)
 
 
 def _apa_start_strength(text: str) -> int:
-    """APA 起点证据评分：作者日期充分为 2，较弱为 1，否则为 0。"""
+    """Score APA entry-start evidence: strong 2, weak 1, absent 0. / APA 条目起点证据评分：充分为 2、较弱为 1、没有为 0。"""
 
     if not text:
         return 0
@@ -47,14 +49,14 @@ def _apa_start_strength(text: str) -> int:
 
 
 def _wrapped_apa_start(pieces: tuple[ReferenceTextUnit, ...], index: int) -> bool:
-    """作者列表与日期跨行时向后检查，避免把一个 ReferenceEntry 拆开。"""
+    """Look ahead across wrapped author/date lines to avoid splitting one entry. / 作者与日期跨行时向后检查，避免拆开同一文献。"""
 
     first = pieces[index].text
     if not first:
         return False
     if first[0].isupper() and first.endswith(".") and not _APA_AUTHOR.match(first):
-        # 机构作者与日期可能在同一个 PDF block 被拆成多条短行。
-        # 只在该来源 block 内找日期，避免借用下一条文献的日期。
+        # Organisation author and date may be split into short lines in one PDF block. / 机构作者与日期可能在同一 PDF block 中拆成短行。
+        # Search for the date only in that block to avoid borrowing the next entry's date. / 仅在该 block 找日期，避免借用下一条文献的日期。
         combined = first
         for part in pieces[index + 1:index + 6]:
             if part.span.block_id != pieces[index].span.block_id:
@@ -146,7 +148,7 @@ def _coverage(child: tuple[SourceSpan, ...], parent: tuple[SourceSpan, ...]) -> 
 
 
 def validate_step3_result(result: ParsingResult) -> None:
-    """Check Schema 1.0 plus the Step 3 region-to-entry source relationship."""
+    """Validate Schema 1.0 and the region-to-entry source relationship. / 验证 Schema 1.0 与文献区域到条目的来源关系。"""
     validate_parsing_result(result)
     if result.reference_entries and result.reference_region.status is not ReferenceRegionStatus.FOUND:
         raise ContractValidationError("ReferenceEntry requires a FOUND ReferenceRegion")
@@ -159,7 +161,7 @@ def validate_step3_result(result: ParsingResult) -> None:
 
 def segment_reference_entries(extraction: DocumentExtractionResult, region: ReferenceRegion
                               ) -> tuple[tuple[ReferenceEntry, ...], tuple[Diagnostic, ...]]:
-    """仅按 region 的 SourceSpan 建立 ReferenceEntry，保留原文与顺序。
+    """Build ReferenceEntries only from region SourceSpans, retaining raw text and order. / 仅从文献区域的 SourceSpan 建立条目，保留原文与顺序。
 
     A plausible new entry with weak boundary evidence is retained but marked
     AMBIGUOUS so matching cannot treat its metadata as certain.
@@ -242,13 +244,13 @@ def segment_reference_entries(extraction: DocumentExtractionResult, region: Refe
             if (active and strength and piece.block.source_location.file_type is DocumentFormat.PDF
                     and not _APA_DATE.search(" ".join(item.text for item in active))
                     and not active[-1].text.rstrip().endswith((".", "!", "?"))):
-                # 作者名单可跨 PDF block；未出现日期且尚未收束时保守地视为续行。
+                # An author list can span PDF blocks; continue it conservatively until dated or complete. / 作者名单可跨 PDF block；日期未出现且条目未完整时保守地视为续行。
                 strength = 0
                 confident = False
             if not strength and not continued_author_list and _APA_ORG_MISSING_PERIOD.match(text):
                 strength = 1
             if active and strength == 1:
-                # 弱 entry 起点还需独立 block 与前一条完整的证据，避免拆开续行。
+                # A weak start also needs its own block and a complete preceding entry. / 较弱起点还需独立 block 及前一条完整的证据，避免拆开续行。
                 previous = active[-1].text.rstrip()
                 separate_block = piece.span.block_id != active[-1].span.block_id
                 wrapped_url_end = (previous.endswith("/")
@@ -283,7 +285,7 @@ def segment_reference_entries(extraction: DocumentExtractionResult, region: Refe
 
 
 def build_reference_parsing_result(extraction: DocumentExtractionResult) -> ParsingResult:
-    """Step 0 to Step 3 handoff without citation detection or field parsing."""
+    """Handoff Step 0 text to Step 3 without citation or field parsing. / 将 Step 0 文字交给 Step 3，不执行引用识别或字段解析。"""
     region, detection_diagnostics = detect_reference_section(extraction)
     entries, segmentation_diagnostics = segment_reference_entries(extraction, region)
     if region.status is ReferenceRegionStatus.FOUND and not entries:

@@ -1,6 +1,8 @@
-"""定义提取、ReferenceEntry 和 CitationOccurrence 共用的 Schema 1.0 数据结构。
+"""Define shared Schema 1.0 extraction, reference and citation models. / 定义提取、文献与引用共用的数据结构。
 
-状态与证据保存在对象中；实际判断由独立模块执行，以便后续阶段沿用同一原文位置。"""
+Models retain states and source evidence; separate modules make decisions.
+/ 对象保留状态和原文证据，具体判断由独立模块完成。
+"""
 
 from dataclasses import dataclass
 
@@ -23,7 +25,7 @@ class DocumentInfo:
 
 @dataclass(frozen=True)
 class TextBlock:
-    """Extracted raw text, normalised analysis text and its local OffsetMap."""
+    """Store raw text, normalised analysis text and a local OffsetMap. / 保存原文、标准化分析文字及本 block 的 OffsetMap。"""
 
     block_id: str
     order_index: int
@@ -57,7 +59,7 @@ class ReferenceRegion:
 
 @dataclass(frozen=True)
 class ParsedField:
-    """One bibliographic value with status and original source evidence."""
+    """Store one bibliographic value with status and source evidence. / 保存一个带状态及原文证据的书目字段。"""
 
     value: str | None
     raw_value: str | None
@@ -94,7 +96,7 @@ class ParsedReference:
 
 @dataclass(frozen=True)
 class ReferenceEntry:
-    """One segmented reference; raw_text and SourceSpans retain its source."""
+    """Store one segmented reference with raw text and SourceSpans. / 保存一条已分割文献的原文及来源位置。"""
 
     reference_id: str
     entry_index: int
@@ -123,7 +125,7 @@ class CitationGroup:
 
 @dataclass(frozen=True)
 class CitationOccurrence:
-    """One cited work or IEEE number within a parent CitationGroup."""
+    """Represent one cited work or IEEE number in a CitationGroup. / 表示一个引用组合中的单项作品或 IEEE 编号。"""
 
     citation_id: str
     citation_group_id: str
@@ -152,7 +154,7 @@ class DocumentExtractionResult:
 
 @dataclass(frozen=True)
 class ParsingResult:
-    """Validated Schema 1.0 output before matching and consistency checks."""
+    """Carry validated Schema 1.0 data into later checks. / 将已验证的 Schema 1.0 结果传给后续检查。"""
 
     schema_version: str
     document: DocumentInfo

@@ -1,4 +1,4 @@
-"""将 Schema 1.0 对象序列化和反序列化，同时保留现有字段与状态值。"""
+"""Serialize and deserialize Schema 1.0 objects without changing fields or states. / 序列化与反序列化 Schema 1.0 对象，保留原字段及状态。"""
 
 import json
 from dataclasses import fields, is_dataclass

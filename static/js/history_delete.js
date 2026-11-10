@@ -1,4 +1,4 @@
-// Trash 只打开确认 dialog；POST 必须由用户第二次选择 Delete 才发送。
+// Trash opens confirmation only; the user must choose Delete before POST. / Trash 按钮只打开确认框；再次选择 Delete 才发送 POST。
 const deleteDialog = document.getElementById("delete-history-dialog");
 const deleteForm = document.getElementById("delete-history-form");
 const deleteName = document.getElementById("delete-document-name");

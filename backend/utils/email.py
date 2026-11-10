@@ -1,4 +1,4 @@
-"""为现有账号表单提供共用的 email 格式检查。"""
+"""Share email-format validation across existing account forms. / 为现有账号表单提供共用的 Email 格式检查。"""
 
 import re
 

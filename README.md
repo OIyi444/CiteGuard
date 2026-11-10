@@ -1,6 +1,18 @@
-# CiteGuard — Development Guide（开发说明）
+# CiteGuard V1 — Development Guide（开发说明）
 
-CiteGuard 是使用 Flask、MySQL、HTML、CSS 和 JavaScript 开发的学术 Citation/Reference 检查项目，当前支持 APA 7th Edition、IEEE、DOCX 与 selectable-text PDF。Home 的 Check 按钮调用 `/check`，显示报告并尝试保存到 MySQL；History 可列出并重开当前账户的保存报告，Profile 可修改 Username 和头像，Email 仍为只读。数据库不可用时仍可查看本次检查结果，但会明确提示保存未获确认。旧 `/upload` 仍提供原有文字提取 JSON。扫描式 PDF、OCR、图片内 citation、混合 citation style 和自动修改文件不在当前范围。
+CiteGuard is a web application for students to review academic citations and reference lists. / CiteGuard 帮助学生检查学术文内引用与参考文献；它不是 plagiarism detector。It accepts DOCX and selectable-text PDF files, with one user-selected style per check: APA 7th Edition or IEEE. / 每次检查由用户选择一种引用格式。
+
+## Implemented Checking（已实现的检查）
+
+- **O1 — Citation–Reference Consistency:** Finds supported missing references, uncited entries and possible duplicates. Uncertain extraction or matching remains reviewable, not a confirmed error. / 检查缺失、未引用和重复条目，并保留不确定状态。
+- **O2 — Matching and Verification:** Matches citations to entries directly or with limited progressive matching; compares eligible journal references with Crossref metadata when the web check enables it. A missing Crossref record or network failure does not prove a reference is wrong. / 直接或渐进匹配引用；符合条件的期刊文献可调用 Crossref 核对。
+- **O3 — Textual Rules:** Applies a selected, source-backed subset of APA 7th Edition and IEEE citation and journal-reference text rules. It does not check every rule or visual formatting. / 只检查已有证据支持的部分文字规则。
+
+The protected Home **Check** action calls `/check`, displays a report and attempts to save it in MySQL. When saving fails, the response still contains the current report but marks it unsaved. History lists, filters, reopens and can delete only the signed-in student's saved records. Profile supports Username and profile-picture editing; Email remains read-only. Registration, local/Google sign-in and password reset use the existing account flows. The legacy `/upload` endpoint retains its extraction-only JSON response. / 网页检查、保存、History 与 Profile 是不同流程；旧 `/upload` 只返回文字提取结果。
+
+## Processing in Brief（处理流程）
+
+`POST /check` validates Session, CSRF token, selected style and file size before reading the upload. `backend/checking_pipeline.py:check_document()` then runs `process_document()`: DOCX/PDF text extraction, source validation, reference-region detection and segmentation, reference metadata parsing, then citation detection. It checks for a clear citation-style mismatch before direct/progressive matching, O1 consistency findings and O3 textual rules. The web route enables eligible Crossref comparison, and the report builder combines the results without re-running extraction. Finally the route tries to save the report and its CheckingRecord in one MySQL transaction. / 这是实际调用顺序；Crossref 失败不会把本地检查自动改成成功或错误。
 
 ## Project Folder Structure（项目目录）
 
@@ -12,14 +24,14 @@ CiteGuard/
 ├── backend/
 │   ├── document_processing.py
 │   ├── parsing/              # Schema 1.0、DOCX/PDF、Reference/Citation Parsing
-│   ├── web/                  # 本地/Google 登录与密码重设
+│   ├── web/                  # Accounts、Google、password reset、avatar validation
+│   │   └── profile_assets.py # 头像校验和私有文件储存
 │   ├── utils/                # 共用 email 检查
 │   ├── citation_reference_matching.py
 │   ├── citation_reference_consistency.py
 │   ├── checking_pipeline.py
 │   ├── checking_report.py
 │   ├── report_store.py        # MySQL Report transaction 与 owner 查询
-│   ├── web/profile_assets.py  # 头像校验和私有文件储存
 │   ├── textual_rule_checking.py
 │   └── crossref_verification.py
 ├── tools/inspect_document.py
@@ -32,24 +44,32 @@ CiteGuard/
 ├── static/js/saved_report.js  # History 重开报告
 ├── static/js/navigation.js    # 共用 Logout 对话框
 ├── static/js/profile.js       # Profile 图片预览与 Username 取消编辑
+├── static/js/history_filters.js # History style/date filters
 └── requirements.txt
 ```
 
-内部 Python import 使用 `backend.*`。`CiteGuard` 产品名称、项目目录和 MySQL 名称没有改动。请先阅读 [Backend Developer Guide](docs/BACKEND_DEVELOPER_GUIDE.md) 理解处理流程；[Step 10 MySQL History Guide](docs/step10_mysql_history.md) 说明保存、重开和权限；[V1 Profile 编辑说明](docs/V1_PROFILE_USERNAME_AVATAR.md) 说明头像及 Username 更新；[V1 Performance and Matching Review](docs/V1_PERFORMANCE_MATCHING_CROSSREF_REVIEW.md) 保留上一阶段的实测；[V1 Crossref, PDF and Report Review](docs/V1_CROSSREF_PDF_REFERENCE_REPORT_REVIEW.md) 记录随后完成的修正与证据；[Known Issues](docs/KNOWN_ISSUES.md) 记录暂缓问题；[Future Enhancements](docs/FUTURE_ENHANCEMENTS.md) 只记录以后可能考虑的功能。
+Python imports use `backend.*`; the product and database remain named CiteGuard. Start with the [Backend Developer Guide](docs/BACKEND_DEVELOPER_GUIDE.md) for current code behaviour and the [Documentation Index](docs/DOCUMENTATION_INDEX.md) for historical stage notes. The [Step 10 MySQL History Guide](docs/step10_mysql_history.md) records the original persistence design; [V1 Profile](docs/V1_PROFILE_USERNAME_AVATAR.md) records Username and avatar updates. The [V1 Crossref/PDF review](docs/V1_CROSSREF_PDF_REFERENCE_REPORT_REVIEW.md) supersedes the older [performance/matching review](docs/V1_PERFORMANCE_MATCHING_CROSSREF_REVIEW.md) for those specific fixes. [Known Issues](docs/KNOWN_ISSUES.md) retains Step 11 historical findings, and [Future Enhancements](docs/FUTURE_ENHANCEMENTS.md) describes proposals outside the current implementation.
 
-## Dependencies（依赖）
+## Installation and Configuration（安装与配置）
 
-从包含 `app.py` 的 CiteGuard 根目录运行。项目的 `.venv` 位于上一级 `Codings` 目录；`requirements.txt` 包含运行依赖，`requirements-dev.txt` 包含 pytest：
+Run commands from the directory containing `app.py`. Python 3.10 or newer is required by the type annotations used in the source. Create a virtual environment if you do not already have one; `requirements.txt` lists runtime packages and `requirements-dev.txt` includes pytest. / 从项目根目录运行；没有虚拟环境时可先建立一个。
+
+```powershell
+py -3 -m venv .venv
+& '.\.venv\Scripts\python.exe' -m pip install -r requirements.txt -r requirements-dev.txt
+```
+
+On this student's Windows computer, an existing virtual environment is kept in the parent `Codings` directory instead:
 
 ```powershell
 & 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m pip install -r requirements.txt -r requirements-dev.txt
 ```
 
-这个绝对路径仅适用于当前 Windows 电脑。先参考 [`.env.example`](.env.example) 在本机填写 `.env`；模板没有密码或 API secret，实际 `.env` 不要提交。PyMuPDF 的最终发布许可选择尚需单独确认；当前开发测试不等于已完成部署许可评估。
+The absolute path is machine-specific. Copy [`.env.example`](.env.example) to a local `.env` and set private values there. `SECRET_KEY` is needed for secure Flask sessions; `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` configure MySQL (`db.py` requires `DB_USER=citeguard_app`). Google sign-in uses `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI`; password reset uses the `SMTP_*` settings and `RESET_BASE_URL`. `CROSSREF_CONTACT_EMAIL` identifies Crossref requests. / 不要把密码、OAuth secret 或真实 `.env` 放进 Git。The repository does not contain a database schema or migration script; provision the existing `StudentAccount`, `ExternalIdentity`, `PasswordResetToken`, `CheckingRecord` and `CheckingReport` tables from the approved project database design before exercising database-backed features. Do not improvise a new migration from this README. PyMuPDF licensing still needs review before deployment.
 
 ## Running CiteGuard Locally (Windows PowerShell)
 
-在包含 `app.py` 的 CiteGuard 根目录运行你偏好的命令：
+Run the preferred commands below from the CiteGuard root containing `app.py`. / 从包含 `app.py` 的项目根目录运行：
 
 ```powershell
 Remove-Item Env:DB_HOST,Env:DB_PORT,Env:DB_NAME,Env:DB_USER,Env:DB_PASSWORD -ErrorAction SilentlyContinue
@@ -57,9 +77,9 @@ Remove-Item Env:DB_HOST,Env:DB_PORT,Env:DB_NAME,Env:DB_USER,Env:DB_PASSWORD -Err
 & 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m flask --app app run --debug
 ```
 
-第一行仅清除**当前 PowerShell session** 中列出的五个 DB environment variables；它不会清除 Python cache，也不会永久更改 Windows 环境设置。若启用了相应支持，Flask 仍可能从 `.env` 或 `.flaskenv` 读取配置。不要把数据库密码、`SECRET_KEY` 或 OAuth secret 写进 README 或 Git。`--debug` 只用于本地开发，不用于正式部署；按 Ctrl+C 停止 server。
+The first command clears the five listed DB environment variables only in this PowerShell session; it does not clear Python caches or permanently change Windows settings. Flask may still load `.env` or `.flaskenv` when supported and enabled. The absolute Python path is specific to this computer. Use `--debug` only for local development and Ctrl+C to stop the server. / 不要将数据库密码、`SECRET_KEY` 或 OAuth secret 写进 README 或 Git。
 
-浏览 `http://127.0.0.1:5000/`。未登录时 `/` 跳到 `/login`，有 Session 时跳到 `/home`；Home 还会验证账户状态。选择 DOCX/PDF 和 APA7/IEEE 后按 Check，可看到本次报告；成功保存后可在 History 重开。上传上限维持 10 MB；PDF 维持 500 页上限。一般图片中的文字不会被 OCR 提取。Crossref 可能不可用，这不会取消本地检查；报告会把未验证项与确认问题分开。
+Open `http://127.0.0.1:5000/`. Guests go to `/login`; valid signed-in sessions go to `/home`. Select a DOCX/PDF file and APA7/IEEE, then choose Check. A saved report can be reopened from History. The upload limit is 10 MB and PDF processing is limited to 500 pages. / 图片文字不做 OCR；Crossref 暂时不可用时，本地检查仍保留，未核实不等于确认错误。
 
 ## Tests（自动测试）
 
@@ -69,17 +89,17 @@ Remove-Item Env:DB_HOST,Env:DB_PORT,Env:DB_NAME,Env:DB_USER,Env:DB_PASSWORD -Err
 & 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m pytest -q
 ```
 
-只测 Parsing 可加 `tests/parsing`；Flask 登录、上传、Inspector 和 Crossref 模拟测试位于 `tests/`。`tests/test_db_connection.py` 可只读检查当前五张必需表，包括 Google 登录用的 `ExternalIdentity`；它不会修改生产 schema。Live MySQL registration 测试需显式设置 `RUN_REAL_DB_TESTS=1`，平常会跳过。测试通过不等于引用检查达到 100% accuracy。
+Parsing tests are in `tests/parsing/`; Flask route, authentication, report, Inspector and mocked Crossref tests are in `tests/`. Frontend JavaScript tests run with `node --test tests/frontend/*.cjs` when Node.js is installed. `tests/test_db_connection.py` checks five required tables, including Google sign-in's `ExternalIdentity`, without changing the schema. A live registration/MySQL test requires `RUN_REAL_DB_TESTS=1`; it normally skips. The real Chapter 2 PDF test also skips when that private fixture is unavailable. / 测试通过不代表整体引用检查准确率达到 100%。
 
 ## Developer Inspection Tool（开发检查工具）
 
 Inspector 在本地运行真实 Parsing、Matching、Consistency 和 Textual Rule pipeline，也可显示统一报告；默认只打印，不保存上传文件：
 
 ```powershell
-& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\phase2\CiteGuard_Chapter_2_V6.docx --style APA7 --matches --findings
-& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tools\manual_test\example 14.pdf --style IEEE --reference ref000001
-& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tools\manual_test\example 14.pdf --style IEEE --textual-rules
-& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tools\manual_test\example 14.pdf --style IEEE --report
+& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\step5b\ieee_inspection.pdf --style IEEE --matches --findings
+& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\step5b\ieee_inspection.pdf --style IEEE --reference ref000001
+& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\step5b\ieee_inspection.pdf --style IEEE --textual-rules
+& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\step5b\ieee_inspection.pdf --style IEEE --report
 ```
 
 `--reference`、`--group`、`--occurrence`、`--match`、`--finding`、`--textual-rule` 可查看原文位置。只有 `--verify-crossref` 会调用 Crossref API；`--json OUTPUT_PATH` 写 Schema 1.0 JSON，`--report-json OUTPUT_PATH` 写 Step 8 报告，均需显式给文件路径。详见 [Inspector guide](tools/README.md) 与 [Step 8 report contract](docs/checking_report_step8.md)。
@@ -91,3 +111,10 @@ Inspector 在本地运行真实 Parsing、Matching、Consistency 和 Textual Rul
 - **MySQL 连接错误：**检查 MySQL service、当前 session variables 与本地 `.env`，不要在代码中硬编码密码。
 - **`__pycache__` 或 `.pyc`：**这是 Python 自动生成的 cache，不是项目源码。
 - **PDF 或引用未完整识别：**检查 Inspector diagnostics、`PARTIAL`、`AMBIGUOUS` 和 `REVIEW_REQUIRED`，不要把不确定结果当成已确认错误。
+
+## Limits（范围与限制）
+
+- Only selectable-text PDFs are supported; scanned pages and image-contained citations are not OCR-processed. / 不支持扫描页或图片中的引用。
+- One selected APA 7th Edition or IEEE style is checked per document. Mixed-style checking and automatic style switching are not implemented. / 不支持混合格式，也不会自动切换格式。
+- The checker does not validate visual formatting (font, spacing, indentation or italics) and never edits the uploaded document. / 不检查视觉排版，也不会自动修改原文件。
+- Crossref metadata may be missing or unavailable; a failed lookup alone does not establish an invalid reference. Some PDF layouts and unusual citation forms remain uncertain. / 外部资料和复杂版面会留下需人工复核的情况。

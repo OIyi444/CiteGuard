@@ -1,4 +1,4 @@
-"""将参考文献区域整理为有序的原文单位，并保留每段 SourceSpan。"""
+"""Turn a reference region into ordered source-text units with SourceSpans. / 将文献区域整理成有序的原文单位并保留每段 SourceSpan。"""
 
 from dataclasses import dataclass
 

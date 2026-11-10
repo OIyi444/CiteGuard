@@ -1,6 +1,8 @@
-"""利用 heading、周围条目和结构证据寻找主参考文献区域。
+"""Find the main reference region using headings, nearby entries and structure. / 结合标题、附近条目与结构证据寻找主要参考文献区域。
 
-TOC、appendix 或不可靠的 PDF Reading Order 可能使边界保持 AMBIGUOUS，而非强行判定 FOUND。"""
+A table of contents, appendix or uncertain PDF reading order can leave the
+boundary AMBIGUOUS. / 目录、附录或 PDF 阅读顺序不可靠时，边界可能保持不确定。
+"""
 
 import re
 
@@ -28,7 +30,7 @@ _UNCERTAIN_DIAGNOSTICS = {"PAGE_UNREADABLE", "IMAGE_ONLY_PAGE", "STRUCTURE_UNREA
 
 
 def _bibliographic_strength(text: str, style: CitationStyle) -> int:
-    """按选定的 CitationStyle 评估一行文字的书目证据强度。"""
+    """Score one line's bibliographic evidence for the selected style. / 按所选格式评估一行文字的书目证据强度。"""
 
     if style is CitationStyle.IEEE:
         return 2 if _IEEE_START.match(text) else 0
@@ -51,7 +53,7 @@ def _section_end(text: str) -> bool:
 
 
 def _toc_context(units, style: CitationStyle) -> tuple[bool, ...]:
-    """依据 TOC 的实际结构识别区域，避免短文件被固定回看窗口误判。"""
+    """Recognise a TOC from structure instead of a fixed backward window. / 按目录结构识别区域，避免短文件被固定回看窗口误判。"""
     inside = False
     toc_page = None
     states = []
@@ -90,7 +92,7 @@ def _appendix_context(units) -> tuple[bool, ...]:
 
 
 def _embedded_pdf_word(units, index: int) -> bool:
-    """PDF 已有书目 block 内的单词不应成为新的 References heading。"""
+    """Reject isolated words inside a PDF bibliography block as new headings. / 不把 PDF 书目 block 内的孤立词当作新标题。"""
     if index == 0:
         return False
     current = units[index].block.source_location
@@ -100,8 +102,8 @@ def _embedded_pdf_word(units, index: int) -> bool:
     if (current.source_block_index is not None and current.page_index == previous.page_index
             and current.source_block_index == previous.source_block_index):
         return True
-    # PyMuPDF 可把表格同一行的 "references students" 拆成两个 block。
-    # 与前后文字共用基线的单词不能作为独立 section heading。
+    # PyMuPDF may split words from one table row into separate blocks. / PyMuPDF 可能把表格同一行的词拆成不同 block。
+    # A word sharing a text baseline is not an independent section heading. / 与邻近文字共用基线的词不是独立章节标题。
     boxes = current.bounding_boxes
     if not boxes:
         return False
@@ -117,7 +119,7 @@ def _embedded_pdf_word(units, index: int) -> bool:
 
 def _candidate_content(units, index: int, heading_indices: set[int]
                        ) -> tuple[ReferenceTextUnit, ...]:
-    """从 heading 后收集书目内容，到下一个可信 section 边界为止。"""
+    """Collect entries after the heading until a reliable section boundary. / 从标题后收集文献，直到可信的下一章节边界。"""
 
     content = []
     for position in range(index + 1, len(units)):
@@ -126,8 +128,8 @@ def _candidate_content(units, index: int, heading_indices: set[int]
         if (position in heading_indices or _section_end(text)
                 or unit.block.block_type == "heading"):
             break
-        # PyMuPDF 可把同一条 Reference 的 "of" / "in" 拆成独立短行。
-        # 仅保留与邻行同属一个原始 block 的短片段，避免纳入独立页眉。
+        # PyMuPDF may isolate short words from one reference as separate lines. / PyMuPDF 可能将文献中的短词拆成独立行。
+        # Keep a fragment only when it shares the original block with neighbouring text. / 仅保留与邻行同属原 block 的片段，避免纳入页眉。
         same_block_neighbor = (
             position > index + 1 and units[position - 1].block.block_id == unit.block.block_id
             or position + 1 < len(units) and units[position + 1].block.block_id == unit.block.block_id
@@ -153,7 +155,7 @@ def _original_heading(unit: ReferenceTextUnit) -> str:
 
 def detect_reference_section(extraction: DocumentExtractionResult
                              ) -> tuple[ReferenceRegion, tuple[Diagnostic, ...]]:
-    """保留原文，返回 References region 与不确定性 diagnostics。
+    """Return the source-backed reference region and uncertainty diagnostics. / 返回保留原文的文献区域及不确定性诊断。
 
     FOUND spans cover content but exclude the heading. Competing headings or
     extraction uncertainty return AMBIGUOUS rather than a forced boundary.
@@ -190,13 +192,13 @@ def detect_reference_section(extraction: DocumentExtractionResult
         weak = sum(_bibliographic_strength(item.text, extraction.document.citation_style) == 1
                    for item in content)
         heading_priority = 2 if "bibliography" in unit.text.casefold() else 4
-        # 多页 bibliography 有持续的 author/date 起点；只看前两条会与表格中偶然
-        # 出现的 "references" 打平。上限五条足以区分，仍不让篇幅无限主导。
+        # Repeated author/date starts support a multi-page bibliography beyond its first two entries. / 多页文献列表的连续作者日期起点可提供额外证据。
+        # Cap supporting entries at five so length cannot dominate the score. / 最多计五条，避免篇幅无限主导评分。
         score = heading_priority + min(strong, 5) * 2 + min(weak, 1)
         if any(_bibliographic_strength(item.text, extraction.document.citation_style) == 2
                for item in content[:4]):
-            # 真正的 heading 通常紧接首条书目；表格中的普通 "Reference"
-            # 可能只因后文包含大量书目而获得相同总分。
+            # A real heading usually precedes the first entry directly. / 真正标题通常紧接首条文献。
+            # A table word should not tie merely because later text contains references. / 表格词不应仅因后文有文献而得到同分。
             score += 2
         if not strong and not weak and content:
             score += 1  # A clear heading may precede an incomplete entry.
@@ -224,7 +226,7 @@ def detect_reference_section(extraction: DocumentExtractionResult
                 f"bibliographic_signals:{strong} strong, {weak} weak",
                 f"content_units:{len(content)}")
     if len(candidates) > 1 and score - candidates[1][0] <= 1:
-        # 多个 heading 证据相近时不能强行选一个 References region。
+        # Similar evidence for multiple headings does not justify forcing one region. / 多个标题证据相近时不强选一个文献区域。
         identifier = warn("COMPETING_REFERENCE_SECTIONS",
                           "Several plausible main reference sections have similar evidence.")
         return ReferenceRegion(ReferenceRegionStatus.AMBIGUOUS,

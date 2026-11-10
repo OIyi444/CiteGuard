@@ -1,6 +1,8 @@
-"""提取 selectable-text PDF，保存原始 offset、物理页位置和 diagnostic。
+"""Extract selectable PDF text with raw offsets, physical pages and diagnostics. / 提取可选 PDF 文字并保留原文 offset、物理页及诊断。
 
-PyMuPDF 提供文字 geometry；独立索引保存 character boxes，Schema 1.0 保留原文与 SourceSpan。图片不会进行 OCR。"""
+PyMuPDF geometry supports a separate character-box index; Schema 1.0 retains
+raw text and SourceSpans. Images are not OCR-processed. / 独立索引保存字符位置；Schema 1.0 保留原文与来源，不处理图片文字。
+"""
 
 from array import array
 from dataclasses import dataclass
@@ -23,7 +25,7 @@ TEXT_FLAGS = (pymupdf.TEXTFLAGS_RAWDICT & ~pymupdf.TEXT_PRESERVE_IMAGES
 
 
 class PdfInputError(ValueError):
-    """The caller supplied an unsupported PDF input type or metadata."""
+    """Signal unsupported PDF input or metadata. / 表示调用方提供了不支持的 PDF 输入或资料。"""
 
 
 @dataclass(frozen=True)
@@ -45,7 +47,7 @@ class PdfSourceRun:
 
 @dataclass(frozen=True)
 class PdfGeometryIndex:
-    """Compact float32 boxes by raw offset; NaN marks inserted/unmapped text."""
+    """Store compact float32 boxes by raw offset; NaN marks unmapped text. / 按原文 offset 压缩储存位置框；NaN 标记没有来源的文字。"""
 
     pages: tuple[PdfPageInfo, ...]
     character_rects: dict[str, array]
@@ -89,7 +91,7 @@ def _box(value) -> BoundingBox | None:
 
 
 def _analysis(raw: str, synthetic: list[bool], block_id: str) -> tuple[str, OffsetMap]:
-    """标准化 PDF 空白；合成字符不应伪装成有原文来源的字符。"""
+    """Normalise PDF whitespace without assigning false source evidence to inserted characters. / 标准化 PDF 空白，不给合成字符伪造原文来源。"""
 
     text = []
     origins = []
@@ -118,7 +120,7 @@ def _analysis(raw: str, synthetic: list[bool], block_id: str) -> tuple[str, Offs
 
 
 def _overlap(a: BoundingBox, b: BoundingBox) -> bool:
-    """只把明显重叠的文字行视为 OVERLAPPING_TEXT；字体边框轻微相交可正常阅读。"""
+    """Flag clearly overlapping text, not harmless font-box intersections. / 只标记明显重叠的文字，不把轻微字体边框相交当成错误。"""
 
     width = min(a.x1, b.x1) - max(a.x0, b.x0)
     height = min(a.y1, b.y1) - max(a.y0, b.y0)
@@ -126,7 +128,7 @@ def _overlap(a: BoundingBox, b: BoundingBox) -> bool:
 
 
 def _ordered_blocks(blocks: list[dict], width: float) -> tuple[list[dict], tuple[str, ...]]:
-    """整理可读的 PDF 文字顺序，并区分局部 overlap 与多栏不确定性。
+    """Order readable PDF text while distinguishing local overlap from multi-column uncertainty. / 整理 PDF 阅读顺序，并区分局部重叠与多栏不确定性。
 
     Multi-column or overlapping pages keep PyMuPDF's source sequence because
     reordering them from geometry alone could change citation context.
@@ -138,7 +140,7 @@ def _ordered_blocks(blocks: list[dict], width: float) -> tuple[list[dict], tuple
             if box is not None and box.x1 < midpoint - 10]
     right = [(block["_index"], index, box) for block, index, _, box in lines
              if box is not None and box.x0 > midpoint + 10]
-    # 同一 block 内的短片段可能是一条 Reference 行；明显的栏间距仍代表两栏。
+    # Short fragments in one block may form one reference line; a clear column gap still signals columns. / 同一 block 的短片段可能属同一文献行；明显栏间距仍表示分栏。
     columns = any(a.y0 < b.y1 and b.y0 < a.y1 and
                   (first != second or (right_index == left_index + 1
                    and b.x0 - a.x1 > max(70, width * 0.12)))
@@ -152,7 +154,7 @@ def _ordered_blocks(blocks: list[dict], width: float) -> tuple[list[dict], tuple
                         for block in blocks for line in block["lines"]]
     valid_lines = [(block, box) for block, _, box in positioned_lines if box is not None]
     overlapping = set()
-    # 真正的文字 overlap 只影响相交的 TextBlock，避免整页可靠 citation 被跳过。
+    # Mark only intersecting TextBlocks for genuine overlap so safe text remains usable. / 真正重叠时只标记相交 block，保留其他可靠文字。
     for index, (first_block, first_box) in enumerate(valid_lines):
         for second_block, second_box in valid_lines[index + 1:]:
             if _overlap(first_box, second_box):
@@ -181,7 +183,7 @@ def _ordered_blocks(blocks: list[dict], width: float) -> tuple[list[dict], tuple
 
 def extract_pdf_with_geometry(source, *, document_id: str, filename: str,
                               citation_style: CitationStyle) -> tuple[DocumentExtractionResult, PdfGeometryIndex]:
-    """返回已验证的 Step 0 文本及原文字符 geometry 索引。
+    """Return validated Step 0 text with a source-character geometry index. / 返回已验证的 Step 0 文字及原文字符位置索引。
 
     The geometry index is separate from Schema 1.0. Failed or unreadable pages
     produce diagnostics; a PDF with no selectable text returns FAILED.
@@ -239,7 +241,7 @@ def extract_pdf_with_geometry(source, *, document_id: str, filename: str,
             diagnostic("NO_PAGES", "The PDF contains no pages.", DiagnosticSeverity.ERROR)
             return result(ExtractionStatus.FAILED)
         if page_count > MAX_PDF_PAGES:
-            # `/check` 使用单次 structured extraction，也必须保留既有上传页数限制。
+            # The single structured /check path still enforces the existing PDF page limit. / 单次结构化的 /check 仍遵守既有 PDF 页数限制。
             diagnostic("PAGE_LIMIT_EXCEEDED", "The PDF exceeds the 500-page upload limit.",
                        DiagnosticSeverity.ERROR)
             return result(ExtractionStatus.FAILED, page_count=page_count)
@@ -320,7 +322,7 @@ def extract_pdf_with_geometry(source, *, document_id: str, filename: str,
                                           source_line_index=source_block.get("_line_index"),
                                           bounding_boxes=tuple(line_boxes))
                 flags = [code for code in layout_flags if code != "OVERLAPPING_TEXT"]
-                # Reading Order 可能影响整页；文字 overlap 只标记实际受影响的行。
+                # Reading order may affect a page; overlap marks only the affected lines. / Reading Order 可能影响整页；文字重叠只标记受影响的行。
                 if source_block["_overlapping_text"]:
                     flags.append("OVERLAPPING_TEXT")
                 if "\ufffd" in raw_text:
@@ -354,6 +356,6 @@ def extract_pdf_with_geometry(source, *, document_id: str, filename: str,
 
 def extract_pdf(source, *, document_id: str, filename: str,
                 citation_style: CitationStyle) -> DocumentExtractionResult:
-    """仅返回现有 Step 0 extraction contract，不暴露 geometry sidecar。"""
+    """Expose only the Step 0 extraction contract, not the geometry sidecar. / 仅返回 Step 0 提取契约，不暴露位置索引附属数据。"""
     return extract_pdf_with_geometry(source, document_id=document_id, filename=filename,
                                      citation_style=citation_style)[0]

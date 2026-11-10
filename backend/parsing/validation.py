@@ -1,6 +1,8 @@
-"""验证 Schema 1.0 对象和原文 provenance。
+"""Validate Schema 1.0 objects and original-text provenance. / 验证 Schema 1.0 对象及原文来源。
 
-检查字段状态、ID、raw-text offset、OffsetMap，以及 citation、entry 和 field 之间的 SourceSpan 包含关系。"""
+Checks include states, IDs, raw offsets, OffsetMaps and SourceSpan containment
+between related objects. / 检查状态、ID、原文范围、OffsetMap 及相关对象之间的来源包含关系。
+"""
 
 from dataclasses import fields, is_dataclass
 from enum import Enum
@@ -20,18 +22,18 @@ from .offsets import LogicalTextWindow, OffsetMap
 
 
 class ContractValidationError(ValueError):
-    """A proposed parsing-contract invariant was violated."""
+    """Signal a violated Parsing Schema 1.0 invariant. / 表示违反 Parsing Schema 1.0 的约束。"""
 
 
 @cache
 def _dataclass_hints(model_type):
-    """同一 Schema Class 的 type hints 固定，避免按每个字符重复解析 annotation。"""
+    """Cache type hints for each schema class rather than resolving them per character. / 缓存每个 Schema Class 的类型提示，避免逐字符重复解析。"""
     return get_type_hints(model_type)
 
 
 @cache
 def _field_types(model_type):
-    """同一 Schema Class 的字段类型固定；重复验证时不再反复读取 dataclass metadata。"""
+    """Cache dataclass fields across repeated validations. / 重复验证时复用 Schema Class 的 dataclass 字段资料。"""
     hints = _dataclass_hints(model_type)
     return tuple((field.name, hints[field.name]) for field in fields(model_type))
 
@@ -42,8 +44,8 @@ def _require(condition: bool, message: str) -> None:
 
 
 def _type_check(value, expected, path: str) -> None:
-    """Reject invalid direct Python objects as well as malformed JSON inputs."""
-    # OffsetMap 有大量 int 和 str；先处理常见基本类型，避免逐字符反复解析 typing。
+    """Reject invalid Python objects and malformed JSON inputs. / 拒绝无效的 Python 对象与 JSON 输入。"""
+    # Handle common primitive types first to avoid repeated typing introspection per OffsetMap character. / 先处理常见基本类型，避免对 OffsetMap 每个字符反复解析 typing。
     if expected is int:
         _require(type(value) is int, f"{path}: expected int")
         return
@@ -152,7 +154,7 @@ def _normalised_text(value: str) -> str:
 
 def _origins(offset_map: OffsetMap, analysis_text: str, blocks: dict,
              label: str, own_block_id: str | None = None) -> None:
-    """检查每个 analysis 字符的 OffsetMap origin 都能对应原文。"""
+    """Check each analysis character's OffsetMap origin against source text. / 检查每个分析字符的 OffsetMap 来源能否对应原文。"""
 
     _require(len(offset_map.origins) == len(analysis_text), f"{label}: origin count differs from analysis_text")
     for character, origin in zip(analysis_text, offset_map.origins):
@@ -170,7 +172,7 @@ def _origins(offset_map: OffsetMap, analysis_text: str, blocks: dict,
 
 def _source_object(raw_text: str, source_spans: tuple[SourceSpan, ...],
                    blocks: dict, label: str) -> None:
-    """比较重建后的原文，并允许合法的跨 span 空白差异。"""
+    """Compare reconstructed source text while allowing valid cross-span whitespace. / 比较重建后的原文，并允许合法的跨 span 空白差异。"""
     if not source_spans:
         return
     chunks = []
@@ -195,7 +197,7 @@ def _meaningful_spans(source_spans: tuple[SourceSpan, ...], blocks: dict) -> boo
 
 def _require_source_coverage(source_spans: tuple[SourceSpan, ...],
                              parent_spans: tuple[SourceSpan, ...], label: str) -> None:
-    """按 block ID 和 raw offset 检查 child SourceSpan 落在 parent 覆盖范围内。"""
+    """Check child SourceSpan containment by block ID and raw offset. / 按 block ID 与原文 offset 检查 child 来源落在 parent 范围内。"""
     by_block = {}
     for span in parent_spans:
         by_block.setdefault(span.block_id, []).append((span.start_offset, span.end_offset))
@@ -287,7 +289,7 @@ def validate_logical_text_window(window: LogicalTextWindow, blocks_tuple) -> Non
 
 
 def validate_parsing_result(result: ParsingResult) -> None:
-    """在后续 Matching 和 Checking 之前拒绝无效的 Schema 1.0 关系。"""
+    """Reject invalid Schema 1.0 relationships before matching and checking. / 在后续匹配与检查前拒绝无效的 Schema 1.0 关系。"""
 
     _type_check(result, ParsingResult, "ParsingResult")
     _require(result.schema_version == "1.0", f"schema_version: unsupported {result.schema_version!r}")

@@ -2,6 +2,8 @@
 
 **更新日期：**2026-11-07。本文件继续记录 Step 8–11 已识别问题及处理结果；它与未获批准的功能提案 `FUTURE_ENHANCEMENTS.md` 分开。Step 11 保留 Report 语义、SourceSpan 和 Parsing Schema 1.0。
 
+**Current V1 reading note / 当前 V1 阅读提示：**下列段落保留 Step 11 当时的事实及测试证据，不是今天网页行为的完整说明。V1 后续已加入真实 Recent Checks、History 筛选与删除，取消 `/check` 的每份文档六次 Crossref 请求上限，并在标准报告隐藏单纯无法核实的 Crossref 行。当前流程请先看 [Backend Developer Guide](BACKEND_DEVELOPER_GUIDE.md) 第 23 节；后续修正证据仍见对应的 V1 审查文件。
+
 | ID | Priority | Status | Planned stage |
 | --- | --- | --- | --- |
 | UI-001 | Low | Resolved; display-only index | Step 11 |

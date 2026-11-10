@@ -1,6 +1,8 @@
-"""根据 ParsingResult 和 MatchingResult 建立 Objective 1 的 source-backed findings。
+"""Build source-backed O1 findings from ParsingResult and MatchingResult. / 根据解析和匹配结果建立有原文依据的 O1 findings。
 
-重复的 confirmed missing citation 合并为一项，但保留全部 occurrence ID 与 SourceSpan；不确定候选只供复核。"""
+Repeated missing citations share one finding while retaining every occurrence
+ID and SourceSpan. / 重复的缺失引用合并展示，但保留全部 ID 与 SourceSpan。
+"""
 
 from dataclasses import dataclass, replace
 from enum import Enum
@@ -29,7 +31,7 @@ class FindingState(str, Enum):
 
 @dataclass(frozen=True)
 class ConsistencyFinding:
-    """One issue or review item with all related IDs and source locations."""
+    """Keep one issue with related IDs and source locations. / 保存一项问题及其相关 ID 和原文位置。"""
 
     finding_id: str
     issue_type: IssueType
@@ -43,7 +45,7 @@ class ConsistencyFinding:
 
 @dataclass(frozen=True)
 class ConsistencyResult:
-    """Deterministic findings kept separate from Parsing Schema 1.0."""
+    """Keep findings outside Parsing Schema 1.0. / 将 findings 与 Parsing Schema 1.0 分开。"""
 
     document_id: str
     input_schema_version: str
@@ -55,7 +57,7 @@ def _normalise_text(value: str) -> str:
 
 
 def _doi(entry: ReferenceEntry) -> str | None:
-    """仅对 PRESENT DOI 标准化常见写法，避免把不存在的 DOI 当作重复证据。"""
+    """Normalise only PRESENT DOIs so missing values never prove duplication. / 只标准化实际存在的 DOI，避免以缺失值作为重复证据。"""
 
     parsed = entry.parsed_reference
     field = parsed.doi if parsed else None
@@ -67,7 +69,7 @@ def _doi(entry: ReferenceEntry) -> str | None:
 
 
 def _bibliographic_key(entry: ReferenceEntry) -> tuple | None:
-    """比较作品身份前要求作者、年份、后缀和标题证据。"""
+    """Require author, year, suffix and title evidence before comparing identity. / 比较作品身份前要求作者、年份、后缀与标题证据。"""
 
     parsed = entry.parsed_reference
     if parsed is None or not parsed.authors or not parsed.publication_year or not parsed.work_title:
@@ -94,7 +96,7 @@ def _raw_key(entry: ReferenceEntry) -> str:
 
 
 def _duplicate_evidence(first: ReferenceEntry, second: ReferenceEntry) -> tuple[str, ...]:
-    """按 DOI、完整 metadata 或原文一致性寻找有证据支持的重复项。"""
+    """Find supported duplicates using DOI, complete metadata or original text. / 依据 DOI、完整资料或原文一致性寻找重复条目。"""
 
     first_doi, second_doi = _doi(first), _doi(second)
     if first_doi and first_doi == second_doi:
@@ -108,7 +110,7 @@ def _duplicate_evidence(first: ReferenceEntry, second: ReferenceEntry) -> tuple[
 
 
 def _missing_key(occurrence: CitationOccurrence, decision: MatchDecision) -> tuple:
-    """按 IEEE 编号或 APA 作者日期聚合重复的 missing citation，保留每个 ID。
+    """Group repeated missing citations by IEEE number or APA author/date, retaining every ID. / 按 IEEE 编号或 APA 作者日期合并缺失引用，保留每个 ID。
 
     An incomplete key falls back to the occurrence ID, avoiding an unsupported
     merge. Year suffixes remain part of the APA key.
@@ -122,7 +124,7 @@ def _missing_key(occurrence: CitationOccurrence, decision: MatchDecision) -> tup
 
 
 def check_consistency(result: ParsingResult, matching: MatchingResult) -> ConsistencyResult:
-    """根据已验证的 ParsingResult 与 MatchingResult 返回 findings，不修改输入。
+    """Return findings from validated parsing and matching without mutating inputs. / 从已验证的解析和匹配结果生成 findings，不修改输入。
 
     Confirmed missing/uncited results require reliable extraction and region
     evidence. Repeated confirmed missing citations share one finding but keep
@@ -176,7 +178,7 @@ def check_consistency(result: ParsingResult, matching: MatchingResult) -> Consis
             if key in missing_indices:
                 index = missing_indices[key]
                 existing = findings[index]
-                # 同一缺失问题可涉及多处原文 citation；finding 保留每个位置的 ID 与 SourceSpan。
+                # One missing work may appear at several locations; retain every citation ID and SourceSpan. / 同一缺失来源可能出现多次；保留每个引用的 ID 和原文位置。
                 findings[index] = replace(
                     existing,
                     citation_ids=existing.citation_ids + (occurrence.citation_id,),
@@ -188,8 +190,8 @@ def check_consistency(result: ParsingResult, matching: MatchingResult) -> Consis
                     "reliably_extracted_citation_has_no_reference_candidate")
         elif decision.status in (MatchStatus.UNMATCHED, MatchStatus.UNRESOLVED,
                                  MatchStatus.AMBIGUOUS):
-            # 同一作者日期的重复 citation 共享一项待复核问题，但原始 ID 和 SourceSpan 全保留。
-            # 候选项或不确定原因不同则必须分开，避免掩盖不同的匹配证据。
+            # Group repeated author-date uncertainty but retain every citation ID and SourceSpan. / 同一作者日期的不确定引用合并展示，仍保留全部 ID 与位置。
+            # Keep different candidates or reasons separate so evidence is not hidden. / 候选文献或原因不同的情况分开，避免掩盖证据。
             key = (decision.status, decision.reason, candidate_ids,
                    _missing_key(occurrence, decision))
             if key in uncertain_indices:
@@ -226,7 +228,7 @@ def check_consistency(result: ParsingResult, matching: MatchingResult) -> Consis
             if evidence:
                 duplicate_ids.update((first.reference_id, second.reference_id))
     for entry in result.reference_entries:
-        # CITATION_REFERENCE_UNCERTAIN 已列出候选项；再标记为 uncited 会重复同一不确定关系。
+        # An uncertain citation already names its candidate references; do not duplicate it as uncited. / 不确定引用已有候选文献，不再重复标成未引用。
         if entry.reference_id in linked or entry.reference_id in possible_links:
             continue
         state = (FindingState.CONFIRMED if complete and not uncertain_citation

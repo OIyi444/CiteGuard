@@ -584,7 +584,7 @@ button, select {
 
 .report-content {
     display: grid;
-    /* minmax(0, ...) 允许长 Reference 预览收缩，避免挤坏 Location / Review State。 */
+    /* Let long reference previews shrink without displacing Location or Status. / 允许长文献预览收缩，避免挤坏位置与状态列。 */
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
     gap: 18px;
     align-items: start;
@@ -604,7 +604,7 @@ button, select {
 
 .finding-columns, .finding-select {
     display: grid;
-    /* 中间列可缩小并截短预览；两侧保留可读宽度和完整的状态文字。 */
+    /* Truncate the middle preview while keeping both side columns readable. / 中间预览可截短，两侧栏仍保留可读宽度。 */
     grid-template-columns: minmax(6rem, .8fr) minmax(0, 2.8fr) minmax(8.5rem, 1fr);
     gap: 10px;
 }

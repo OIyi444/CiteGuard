@@ -1,4 +1,4 @@
-"""定义 DOCX/PDF 原文位置及 SourceSpan，供解析和 checking 追溯证据。"""
+"""Define DOCX/PDF source locations and SourceSpans for traceable evidence. / 定义 DOCX/PDF 原文位置，供解析与检查追溯证据。"""
 
 from dataclasses import dataclass
 
@@ -7,7 +7,7 @@ from .enums import DocumentFormat
 
 @dataclass(frozen=True, slots=True)
 class SourceSpan:
-    """Half-open [start_offset, end_offset) range in one TextBlock.raw_text."""
+    """Mark a half-open range in one TextBlock.raw_text. / 标记单个 TextBlock 原文中左闭右开的字符范围。"""
 
     block_id: str
     start_offset: int
@@ -24,7 +24,7 @@ class BoundingBox:
 
 @dataclass(frozen=True)
 class SourceLocation:
-    """DOCX logical paragraph/table path or PDF physical page and text geometry."""
+    """Store a DOCX logical path or PDF physical page and geometry. / 储存 DOCX 逻辑路径或 PDF 物理页及文字位置。"""
 
     file_type: DocumentFormat
     logical_path: str | None = None

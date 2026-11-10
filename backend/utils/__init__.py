@@ -1,1 +1,1 @@
-"""存放真正可复用的通用工具；不包含 Flask 路由或 citation 算法。"""
+"""Hold reusable helpers without Flask routes or citation algorithms. / 存放可复用工具，不放 Flask 路由或引用算法。"""

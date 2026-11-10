@@ -1,6 +1,8 @@
-"""保守地将 CitationOccurrence 与 ReferenceEntry 对应。
+"""Match CitationOccurrences to ReferenceEntries conservatively. / 保守地匹配文内引用与参考文献。
 
-每个 occurrence 都有 MatchingResult decision；边界、日期或语境不可靠时保留候选项及 SourceSpan，避免误报确认匹配。"""
+Each occurrence has a decision; uncertain boundaries, dates or context retain
+candidates and SourceSpans rather than a confirmed match. / 每个引用都有决策；证据不足时保留候选与来源，不确认匹配。
+"""
 
 from dataclasses import dataclass
 from enum import Enum
@@ -24,7 +26,7 @@ class MatchStatus(str, Enum):
 
 @dataclass(frozen=True)
 class MatchCandidate:
-    """One possible reference with entry and field-level source evidence."""
+    """Retain a possible reference with entry and field source evidence. / 保留候选文献条目及字段级原文证据。"""
 
     reference_id: str
     source_spans: tuple[SourceSpan, ...]
@@ -36,7 +38,7 @@ class MatchCandidate:
 
 @dataclass(frozen=True)
 class MatchDecision:
-    """The status and candidates for one original citation occurrence."""
+    """Store one citation occurrence decision and its candidates. / 保存一项文内引用的匹配状态与候选项。"""
 
     citation_id: str
     citation_group_id: str
@@ -109,7 +111,7 @@ def _et_al(occurrence: CitationOccurrence) -> bool:
 
 
 def _direct_authors(occurrence: CitationOccurrence, entry: ReferenceEntry) -> bool:
-    """APA DIRECT match 要求有支持证据的作者一致，包括 et al. 规则。"""
+    """Require source-backed author agreement for APA DIRECT matching, including et al. / APA 直接匹配要求有来源支持的作者一致，并处理 et al.。"""
 
     authors = _reference_authors(entry)
     cited = occurrence.parsed_authors
@@ -132,7 +134,7 @@ def _organisation_acronym(entry: ReferenceEntry) -> str | None:
 
 
 def _progressive_reason(occurrence: CitationOccurrence, entry: ReferenceEntry) -> str | None:
-    """仅对已支持的重音、姓氏 particle 或组织缩写给出 PROBABLE 理由。"""
+    """Allow PROBABLE only for supported accent, surname-particle or organisation-abbreviation differences. / 仅对有证据的重音、姓氏前缀或机构缩写差异给出可能匹配。"""
 
     authors = _reference_authors(entry)
     cited = occurrence.parsed_authors
@@ -184,7 +186,7 @@ def _uncertain_context(occurrence: CitationOccurrence, blocks: dict) -> bool:
 
 
 def _match_ieee(occurrence: CitationOccurrence, result: ParsingResult) -> MatchDecision:
-    """IEEE 编号对应的 ReferenceEntry 边界可靠时才可确认匹配。"""
+    """Confirm IEEE number matching only when the reference boundary is reliable. / 仅文献条目边界可靠时确认 IEEE 编号匹配。"""
 
     number = occurrence.reference_number
     if number is None:
@@ -204,7 +206,7 @@ def _match_ieee(occurrence: CitationOccurrence, result: ParsingResult) -> MatchD
 
 
 def _match_apa(occurrence: CitationOccurrence, result: ParsingResult) -> MatchDecision:
-    """先检查 APA 作者和日期直接一致，再尝试有限的 Progressive Matching。"""
+    """Try APA direct author/date agreement before limited Progressive Matching. / 先检查 APA 作者日期直接一致，再尝试有限的渐进匹配。"""
 
     date = _citation_date(occurrence)
     if date is None or not occurrence.parsed_authors:
@@ -243,8 +245,8 @@ def _match_apa(occurrence: CitationOccurrence, result: ParsingResult) -> MatchDe
             return _decision(occurrence, MatchStatus.UNRESOLVED, suffix_candidates,
                              "citation_suffix_missing")
     year_conflicts = tuple(entry for entry in result.reference_entries
-                           # 作者证据足够强时可保留年份冲突的候选 ReferenceEntry，
-                           # 但不能据此确认 DIRECT 或 PROBABLE match。
+                           # Strong author evidence may retain a year-conflicting candidate. / 作者证据充分时仍可保留年份冲突的候选文献。
+                           # A year conflict cannot establish a DIRECT or PROBABLE match. / 年份冲突不能确认直接或可能匹配。
                            if (reference_date := _reference_date(entry)) is not None
                            and date[0].isdigit() and reference_date[0].isdigit()
                            and reference_date[0] != date[0]
@@ -262,7 +264,7 @@ def _match_apa(occurrence: CitationOccurrence, result: ParsingResult) -> MatchDe
 
 
 def match_citations(result: ParsingResult) -> MatchingResult:
-    """每个 CitationOccurrence 返回一个带原文证据的 MatchDecision，不修改 Schema 1.0。"""
+    """Return a source-backed MatchDecision per occurrence without changing Schema 1.0. / 为每项引用返回带原文证据的决策，不修改 Schema 1.0。"""
     validate_parsing_result(result)
     groups = {group.citation_group_id: group for group in result.citation_groups}
     blocks = {block.block_id: block for block in result.text_blocks}

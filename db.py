@@ -1,4 +1,4 @@
-"""连接现有 CiteGuard MySQL Database；账户限制和配置来源保持原样。"""
+"""Connect to the existing CiteGuard MySQL database with local settings. / 使用本地配置连接现有 CiteGuard MySQL 数据库。"""
 
 import os
 from pathlib import Path
@@ -6,7 +6,6 @@ from pathlib import Path
 import mysql.connector
 from dotenv import load_dotenv
 
-"""Connect with the local settings and the dedicated application account."""
 # Load .env beside this file, regardless of the terminal directory. / 从此文件旁读取 .env，不依赖终端目录。
 # Existing environment variables take precedence. / 已存在的环境变量优先于 .env。
 load_dotenv(Path(__file__).with_name(".env"))

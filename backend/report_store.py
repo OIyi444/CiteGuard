@@ -1,4 +1,4 @@
-"""用现有 MySQL 表保存及读取 Checking Report，不依赖 Flask。"""
+"""Store and read Checking Reports in existing MySQL tables without Flask. / 使用现有 MySQL 表保存和读取报告，不依赖 Flask。"""
 
 from datetime import date, datetime, time, timedelta, timezone
 import json
@@ -7,15 +7,15 @@ from mysql.connector import Error
 
 
 class AccountNotFound(Exception):
-    """Session 对应的 StudentAccount 已不存在，不能建立 CheckingRecord。"""
+    """Signal that the Session account no longer exists for saving. / 表示 Session 对应账户已不存在，不能保存检查记录。"""
 
 
 class SavedReportInvalid(Exception):
-    """数据库中的 report_payload 无法按当前报告契约安全显示。"""
+    """Signal a stored report that cannot be rendered under the current contract. / 表示数据库报告不符合当前安全显示契约。"""
 
 
 def _close(connection, cursor):
-    """关闭资源时不覆盖已经确定的 commit 或原始数据库错误。"""
+    """Close resources without masking a commit or original database error. / 关闭资源时不掩盖已确定的提交或原始数据库错误。"""
 
     if cursor is not None:
         try:
@@ -29,7 +29,7 @@ def _close(connection, cursor):
 
 
 def save_report(get_connection, student_id: int, report: dict) -> int:
-    """在一个 transaction 中写入 CheckingRecord 和 CheckingReport，返回 check_id。
+    """Save CheckingRecord and CheckingReport in one transaction; return check_id. / 在同一事务保存记录与报告，并返回 check_id。
 
     `student_id` 必须由已验证的 Session 提供。`chcecked_at` 是当前数据库的真实列名；
     JSON 保留完整 UTC 时间及已有 SourceSpan 映射，不存储上传文件 bytes。
@@ -49,7 +49,7 @@ def save_report(get_connection, student_id: int, report: dict) -> int:
     try:
         connection.start_transaction()
         cursor = connection.cursor()
-        # 锁住当前账户，避免检查完成与保存之间账户被删除。
+        # Lock the account while saving so deletion cannot race with the report transaction. / 保存报告时锁定账户，避免与账户删除操作冲突。
         cursor.execute("SELECT student_id FROM StudentAccount "
                        "WHERE student_id = %s LIMIT 1 FOR UPDATE", (student_id,))
         if cursor.fetchone() is None:
@@ -77,7 +77,7 @@ def save_report(get_connection, student_id: int, report: dict) -> int:
 
 
 def _record_where(student_id: int, citation_style: str | None, checked_on: date | None):
-    """Count 与分页使用相同的 owner/style/UTC 日期条件，避免页数与记录不一致。"""
+    """Share owner/style/UTC-date conditions between count and paging queries. / 统计与分页共用账户、格式和 UTC 日期条件，避免数量不一致。"""
 
     clauses = ["r.student_id = %s"]
     values = [student_id]
@@ -97,7 +97,7 @@ def _record_where(student_id: int, citation_style: str | None, checked_on: date 
 
 def list_records(get_connection, student_id: int, *, limit=None, offset=0,
                  citation_style=None, checked_on=None) -> list[dict]:
-    """按时间和 check_id 排序，读取该账户有完整 Report 的记录。"""
+    """List this account's saved reports by time and check_id. / 按时间和 check_id 读取此账户有完整报告的记录。"""
 
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError("limit must be a positive integer")
@@ -128,7 +128,7 @@ def list_records(get_connection, student_id: int, *, limit=None, offset=0,
 
 def count_records(get_connection, student_id: int, *, citation_style=None,
                   checked_on=None) -> int:
-    """为 History 分页统计当前账户同时有 Record 和 Report 的条数。"""
+    """Count this account's complete Record/Report pairs for History paging. / 统计此账户完整记录与报告的数量，供 History 分页。"""
 
     where, values = _record_where(student_id, citation_style, checked_on)
     connection = get_connection()
@@ -145,7 +145,7 @@ def count_records(get_connection, student_id: int, *, citation_style=None,
 
 
 def delete_record(get_connection, student_id: int, check_id: int) -> bool:
-    """只删除该账户的一个 CheckingRecord 和其 CheckingReport；不存在时返回 False。"""
+    """Delete one owned record and report; return False if absent. / 仅删除本账户的一份记录及报告；不存在时返回 False。"""
 
     connection = get_connection()
     cursor = None
@@ -160,7 +160,7 @@ def delete_record(get_connection, student_id: int, check_id: int) -> bool:
         if cursor.fetchone() is None:
             connection.rollback()
             return False
-        # 实际 MySQL 外键没有 ON DELETE CASCADE；先删 child，事务失败时一起 rollback。
+        # The existing foreign key has no cascade; delete the report first within one transaction. / 现有外键不级联删除；同一事务中先删报告。
         cursor.execute("DELETE FROM CheckingReport WHERE check_id = %s", (check_id,))
         cursor.execute(
             "DELETE FROM CheckingRecord WHERE check_id = %s AND student_id = %s",
@@ -189,7 +189,7 @@ def _strings(value):
 
 
 def _locations(value):
-    """核对 Report 中供 UI 展示的原文位置，不猜测缺失的 SourceSpan。"""
+    """Validate report source locations without inventing missing SourceSpans. / 验证报告原文位置，不猜测缺失的 SourceSpan。"""
 
     if not isinstance(value, list):
         return False
@@ -215,7 +215,7 @@ def _locations(value):
 
 
 def _valid_report_payload(report):
-    """只验证当前 checking-report-1.0 的必要嵌套字段，避免损坏 JSON 使 UI 崩溃。"""
+    """Validate required nested report fields before the UI reads stored JSON. / 网页读取前验证必要的嵌套字段，避免损坏 JSON 造成错误。"""
 
     if not isinstance(report, dict) or report.get("schema_version") != "checking-report-1.0":
         return False
@@ -323,7 +323,7 @@ def _valid_report_payload(report):
 
 
 def get_saved_report(get_connection, student_id: int, check_id: int) -> dict | None:
-    """同时按 check_id 和 Session owner 查询；缺少记录时返回 None。"""
+    """Fetch by check_id and Session owner, returning None when absent. / 同时按记录 ID 与 Session 账户查询；缺少时返回 None。"""
 
     connection = get_connection()
     cursor = None

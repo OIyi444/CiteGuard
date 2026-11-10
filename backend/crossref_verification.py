@@ -1,6 +1,8 @@
-"""独立核对适用的期刊 ReferenceEntry 与 Crossref metadata，不改变 Schema 1.0。
+"""Compare eligible journal references with Crossref metadata outside Schema 1.0. / 独立核对符合条件的期刊文献，不更改 Schema 1.0。
 
-只发送已解析书目信息；结果保留 reference ID、SourceSpan 和 API 不可用状态。"""
+Requests use parsed bibliographic fields; results retain reference IDs,
+SourceSpans and API failure states. / 请求只使用已解析字段；结果保留 ID、原文位置与 API 失败状态。
+"""
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -52,7 +54,7 @@ class ComparisonStatus(str, Enum):
 
 @dataclass(frozen=True)
 class FieldComparison:
-    """A local field and its Crossref value, with local source evidence."""
+    """Compare a local field to Crossref with local source evidence. / 比较本地字段与 Crossref 值，并保留原文证据。"""
 
     field: str
     local_value: str
@@ -63,7 +65,7 @@ class FieldComparison:
 
 @dataclass(frozen=True)
 class ReferenceVerification:
-    """One reference's metadata comparison or reason verification was skipped."""
+    """Store one reference comparison or the reason it was skipped. / 保存一条文献的比对结果或跳过原因。"""
 
     reference_id: str
     status: VerificationStatus
@@ -78,14 +80,14 @@ class ReferenceVerification:
 
 @dataclass(frozen=True)
 class CrossrefVerificationResult:
-    """Separate output that does not modify parsing or matching results."""
+    """Keep verification output separate from parsing and matching. / 将核对结果与解析、匹配结果分开。"""
 
     document_id: str
     references: tuple[ReferenceVerification, ...]
 
 
 class _RequestBudgetExceeded(Exception):
-    """本轮检查的 HTTP 次数已用完；不要再尝试同一批 reference。"""
+    """Signal an explicitly configured HTTP budget was exhausted. / 表示本轮明确设置的 HTTP 请求预算已用完。"""
 
 
 def _present(field: ParsedField | None) -> str | None:
@@ -110,7 +112,7 @@ def _first(value):
 
 
 def _family(field: str) -> str:
-    """Compare a personal surname or an unpunctuated organisation name."""
+    """Compare a personal surname or organisation name without punctuation. / 比较个人姓氏或无标点的机构名称。"""
     if "," in field:
         return _normalised(field.split(",", 1)[0])
     if not re.search(r"\b\w\.", field):
@@ -144,7 +146,7 @@ def _remote_years(record: dict) -> tuple[str, ...]:
 def _journal_matches(local: str, remote: str) -> bool:
     if _normalised(local) == _normalised(remote):
         return True
-    # IEEE 期刊缩写常含句点；按对应词前缀比较，避免任意模糊匹配。
+    # IEEE journal abbreviations contain periods; compare aligned word prefixes, not arbitrary fuzzy text. / IEEE 期刊缩写常含句点；比较对应词前缀，避免任意模糊匹配。
     if "." not in local:
         return False
     words = lambda value: [word for word in _normalised(value).split() if word not in {"of", "on", "the"}]
@@ -208,7 +210,7 @@ def _status(comparisons: tuple[FieldComparison, ...], path: VerificationPath) ->
 
 
 def _retry_after_seconds(value):
-    """将有效 Retry-After 秒数或 HTTP-date 转为等待秒数；无效值返回 None。"""
+    """Convert valid Retry-After seconds or HTTP dates to delay; invalid values return None. / 将有效秒数或 HTTP 日期转成等待时间；无效值返回 None。"""
     if not isinstance(value, str):
         return None
     value = value.strip()
@@ -216,7 +218,7 @@ def _retry_after_seconds(value):
         try:
             return int(value)
         except ValueError:
-            # 极长的有效秒数同样超过同步等待预算，避免整数长度限制使验证崩溃。
+            # Very long Retry-After seconds exceed the synchronous wait budget too. / 极长的 Retry-After 秒数也超出同步等待预算。
             return _MAX_SYNC_WAIT + 1
     try:
         date = parsedate_to_datetime(value)
@@ -228,7 +230,7 @@ def _retry_after_seconds(value):
 
 
 def _request(url, params, headers, http_get, sleep):
-    """在同步等待预算内尝试请求；等待不足时保留 API_UNAVAILABLE 结果。"""
+    """Retry within the synchronous wait budget; otherwise return API_UNAVAILABLE. / 仅在同步等待预算内重试，否则返回 API_UNAVAILABLE。"""
     backoff = 1.0 if "query.bibliographic" in params else 0.25
     waited = 0.0
     for attempt in range(_ATTEMPTS):
@@ -272,7 +274,7 @@ def _request(url, params, headers, http_get, sleep):
 def verify_references(result: ParsingResult, *, contact_email: str | None = None,
                       http_get=None, sleep=None,
                       max_api_requests: int | None = None) -> CrossrefVerificationResult:
-    """只核对有足够证据的期刊 ReferenceEntry，优先 DOI，否则使用有限 search。
+    """Verify source-backed journal entries by DOI first, then a limited search. / 仅核对有充分证据的期刊条目，优先 DOI，否则有限搜索。
 
     The caller explicitly starts network verification. Injected HTTP and sleep
     callables make tests deterministic; no original document text is sent.
@@ -292,7 +294,7 @@ def verify_references(result: ParsingResult, *, contact_email: str | None = None
             raise _RequestBudgetExceeded
         api_requests += 1
         response = http_get(*args, **kwargs)
-        # Crossref 的响应可给出比默认节奏更低的速率；整个 run 保持串行。
+        # Respect a slower Crossref response rate and keep requests serial within this run. / 响应要求更慢时遵守该速率，同一轮请求保持串行。
         limit = response.headers.get("x-rate-limit-limit")
         interval = response.headers.get("x-rate-limit-interval")
         matched = _RATE_INTERVAL.fullmatch(str(interval).strip())
@@ -354,7 +356,7 @@ def verify_references(result: ParsingResult, *, contact_email: str | None = None
             if email:
                 params["mailto"] = email
 
-        # 同一轮验证已收到终止性的 429 时，不再向 Crossref 发出新的请求。
+        # A terminal 429 stops new requests during this verification run. / 同一轮收到终止性的 429 后不再发送新请求。
         if key not in cache and rate_limited:
             outcome(VerificationStatus.API_UNAVAILABLE, path, False,
                     reason="crossref_rate_limited", http_status=429)
@@ -367,7 +369,7 @@ def verify_references(result: ParsingResult, *, contact_email: str | None = None
             continue
         if key not in cache:
             if path is VerificationPath.SEARCH:
-                # Search 请求保持至少一秒间隔，降低触发 Crossref 公共 API 限速的风险。
+                # Space search requests by at least one second to reduce public API rate-limit pressure. / Search 请求至少间隔一秒，降低触发限速的风险。
                 if searches_started:
                     sleep(pacing[path])
                 searches_started += 1
@@ -433,7 +435,7 @@ def verify_references(result: ParsingResult, *, contact_email: str | None = None
                    ("source_type", "title", "authors", "publication_year", "journal_title")):
                 incomplete_candidates = True
                 incomplete_dois.append(record_doi)
-            # 候选需 title、journal 及作者/年份证据；API 排名分数不能单独证明身份。
+            # A candidate needs title, journal and author/year evidence; API rank alone is insufficient. / 候选需要标题、期刊及作者或年份证据，API 排名不能单独证明身份。
             if (by_name.get("source_type") is ComparisonStatus.MATCH
                     and by_name.get("title") is ComparisonStatus.MATCH
                     and by_name.get("journal_title") is ComparisonStatus.MATCH

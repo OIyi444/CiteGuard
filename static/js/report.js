@@ -15,7 +15,7 @@ const reportFindings = document.getElementById("report-findings");
 const reportDetail = document.getElementById("report-detail");
 const objectiveLabels = {O1: "Citation–Reference Consistency", O2: "Matching and Verification",
     O3: "Textual Rules"};
-// Crossref 未能核实本身不是学生可修改的引用错误；原始 finding 仍保存在 Report JSON。
+// A failed Crossref lookup is not itself a student-correctable error; keep it in Report JSON. / Crossref 未能核实本身不是学生可修改的错误；原始 finding 仍在报告 JSON 中。
 const hiddenCrossrefTypes = new Set(["CROSSREF_NOT_FOUND", "CROSSREF_API_UNAVAILABLE",
     "CROSSREF_INSUFFICIENT_EVIDENCE", "CROSSREF_REFERENCE_UNCERTAIN", "CROSSREF_AMBIGUOUS"]);
 function sourceLocation(source) {
@@ -24,7 +24,7 @@ function sourceLocation(source) {
 }
 
 function sourceLocations(sources) {
-    // 同一 Citation 多次出现在同一页时，保留原始 SourceSpans，只压缩显示用的位置标签。
+    // Collapse repeated display labels without changing original SourceSpans. / 合并重复显示的位置标签，不修改原始 SourceSpan。
     return [...new Set(sources.map(sourceLocation))].join(", ") || "location unavailable";
 }
 
@@ -99,7 +99,7 @@ function renderFindingDetail(finding, report) {
             body.append(place);
         }
         const card = document.createElement("blockquote");
-        // 保存的原文和 Crossref metadata 只能作为 textContent，不能解释为 HTML。
+        // Render saved text and Crossref metadata as textContent, never HTML. / 保存的原文与 Crossref 数据仅作为 textContent 显示，不能解释为 HTML。
         card.textContent = value;
         body.append(card);
     }

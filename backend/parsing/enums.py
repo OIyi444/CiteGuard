@@ -1,4 +1,4 @@
-"""定义 Schema 1.0 使用的状态和类型 Enum；这些值也是现有数据契约。"""
+"""Define Schema 1.0 status and type enums used by the data contract. / 定义 Schema 1.0 数据契约中的状态与类型 Enum。"""
 
 from enum import Enum
 

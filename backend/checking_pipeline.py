@@ -1,6 +1,6 @@
-"""一次 Parsing 后依序运行 O1/O2/O3，并建立统一 Checking Report。
+"""Run checking stages after one Parsing pass and build a report. / 一次 Parsing 后依序检查并生成报告。
 
-本模块不依赖 Flask 或 MySQL；Crossref 由调用者明确启用。
+This module does not depend on Flask or MySQL; Crossref is opt-in. / 本模块不依赖 Flask 或 MySQL；Crossref 由调用方启用。
 """
 
 from datetime import datetime
@@ -20,10 +20,11 @@ def check_document(data: bytes, filename: str, citation_style: CitationStyle,
                    contact_email: str | None = None, http_get=None, sleep=None,
                    max_crossref_requests: int | None = None,
                    checked_at: datetime | None = None) -> dict:
-    """返回 JSON-compatible report，不持久保存上传 bytes 或报告。
+    """Return a JSON-compatible report without saving document bytes. / 返回 JSON 报告，不储存原文件。
 
-    `verify_crossref=False` 适用于离线 Inspector；Flask 明确开启时会检查所有
-    证据充分的期刊条目。显式请求预算仅供测试/调用方使用，失败不会阻止本地 O1/O3。
+    Crossref is off by default for offline inspection; Flask enables eligible lookups.
+    / Inspector 默认离线；Flask 明确启用符合条件的 Crossref 查询。
+    An optional caller budget does not block local O1/O3 checking. / 可选请求预算不影响本地 O1/O3 检查。
     """
 
     parsed = process_document(data, filename, citation_style, document_id)

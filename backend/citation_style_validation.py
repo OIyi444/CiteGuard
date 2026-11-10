@@ -1,9 +1,10 @@
-"""Validate a selected citation style against independently recognisable body and reference evidence.
+"""Validate selected style against independent body and reference evidence. / 用正文与参考文献的独立证据验证所选格式。
 
 Reference *segmentation* confidence and citation-style evidence are different.
 A PDF may have uncertain reading order yet still contain locally readable
 APA author-year entries or IEEE numbered entries. Never use this evidence to
 pretend that segmentation or bibliographic verification succeeded.
+阅读顺序不确定的 PDF 仍可能有局部可读的格式线索；这不证明条目分割或书目核对成功。
 """
 
 import re
@@ -17,9 +18,8 @@ from .parsing.reference_entry_segmenter import _IEEE_START, _apa_start_strength
 from .parsing.reference_units import region_units, text_units
 
 
-# Reading-order uncertainty does not change a locally readable citation or
-# reference-start pattern. It still prevents us from claiming that adjacent
-# lines make one correctly segmented reference. Exclude genuinely corrupt text.
+# Local style hints may survive reading-order uncertainty. / 局部格式线索可能在 Reading Order 不确定时仍可辨认。
+# Do not infer a correctly segmented entry from adjacent lines; exclude corrupt text. / 不凭相邻行确认条目分割，并排除确实损坏的文字。
 _UNUSABLE_TEXT_FLAGS = {
     "UNRELIABLE_UNICODE", "UNSUPPORTED_INLINE_CONTENT", "OVERLAPPING_TEXT",
 }
@@ -94,8 +94,7 @@ def validate_citation_style(result: ParsingResult) -> None:
                    sum(1 for _ in _apa_narrative(text)) for text in body)
     ieee_body = sum(sum(1 for _ in _ieee(text)) for text in body)
 
-    # Distinct reference *starts* are enough for a style hint; do not treat
-    # these lines as correctly segmented/verified ReferenceEntry objects.
+    # Distinct entry starts provide style hints, not verified ReferenceEntries. / 不同条目的起点可提示格式，却不证明条目已可靠分割。
     apa_refs = len({line.casefold() for line in references
                     if _apa_start_strength(line) == 2})
     ieee_refs = len({int(match.group(1)) for line in references
@@ -110,9 +109,8 @@ def validate_citation_style(result: ParsingResult) -> None:
     body_count, reference_count = evidence[opposite]
     selected_body, selected_refs = evidence[selected]
 
-    # Require two independent citation occurrences and two distinct reference
-    # starts. Allow one incidental selected-style pattern only when the
-    # opposite-style evidence is substantially stronger in BOTH sources.
+    # Require two citations and two reference starts from the opposite style. / 相反格式须有至少两处引用和两个文献起点。
+    # One incidental selected-style pattern is allowed only when both opposite signals dominate. / 所选格式偶有一个线索时，只有两类相反证据都明显更强才拒绝。
     if (body_count >= 2 and reference_count >= 2
             and selected_body <= 1 and selected_refs <= 1
             and body_count >= max(2, 5 * selected_body)

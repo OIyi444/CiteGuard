@@ -1,6 +1,8 @@
-"""在有原文证据的正文中识别 APA 7 和 IEEE CitationGroup 与 CitationOccurrence。
+"""Detect APA7 and IEEE CitationGroups and CitationOccurrences with source evidence. / 根据原文证据识别 APA7 与 IEEE 文内引用。
 
-对不可靠 TextBlock 或含糊语境保留诊断，避免将每个括号或作者年份都当作确定 citation。"""
+Unreliable blocks or ambiguous context produce diagnostics rather than forced
+citations. / 文字或语境不可靠时保留诊断，不强行确认引用。
+"""
 
 from dataclasses import replace
 import re
@@ -89,7 +91,7 @@ def _dates(tokens: list[str]) -> tuple[list[tuple[str | None, str | None]], str 
 
 
 def _apa_parenthetical(text: str):
-    """识别括号内 APA citation；分号分隔的多个作品仍属于同一个 group。"""
+    """Detect APA parenthetical citations, keeping semicolon-separated works in one group. / 识别 APA 括号引用，分号隔开的多个作品仍属同一组合。"""
 
     for match in _PAREN.finditer(text):
         content = match.group(1)
@@ -119,7 +121,7 @@ def _apa_parenthetical(text: str):
 
 
 def _apa_narrative(text: str):
-    """识别作者名称后紧跟括号日期的 APA narrative citation。"""
+    """Detect APA narrative citations with a parenthesised date after the author. / 识别作者名称后紧跟括号日期的 APA 叙述式引用。"""
 
     for match in _NARRATIVE_DATE.finditer(text):
         before = text[max(0, match.start() - 100):match.start()]
@@ -145,7 +147,7 @@ def _apa_narrative(text: str):
 
 
 def _ieee(text: str):
-    """识别 IEEE 方括号中的编号、组合编号与有界范围。"""
+    """Detect IEEE bracketed numbers, groups and bounded ranges. / 识别 IEEE 方括号编号、组合与有限范围。"""
 
     for match in _IEEE.finditer(text):
         start, end = match.span()
@@ -170,7 +172,7 @@ def _ieee(text: str):
         number_matches = list(_NUMBERS.finditer(raw))
         if any(int(item.group()) == 0 for item in number_matches):
             continue
-        # 长数字序列也可能是 array 而非 IEEE citation，因此保持不确定。
+        # A long number sequence may be an array rather than an IEEE citation. / 长数字序列也可能是数组，因此保留不确定性。
         if len(number_matches) > 1 and re.search(r"\b(?:array|vector|list)\s*$", prefix, re.I):
             continue
         pieces = []
@@ -194,7 +196,7 @@ def _reference_cutoff(result: ParsingResult) -> int | None:
         return min(by_id[span.block_id] for span in region.source_spans)
     if region.status is ReferenceRegionStatus.CONFIRMED_ABSENT:
         return None
-    # Step 3 无法确认 heading 时仍用它作保守截止点，避免把参考文献误识别为正文 citation。
+    # Use an uncertain References heading as a conservative scan cutoff. / 即使 References 标题不确定，也用作保守截止点，避免把文献当正文引用。
     for index, block in enumerate(blocks):
         if any(_HEADING.fullmatch(line.strip()) for line in block.raw_text.splitlines()):
             following = blocks[index + 1:index + 4]
@@ -205,7 +207,7 @@ def _reference_cutoff(result: ParsingResult) -> int | None:
 
 
 def _safe_pdf_pair(first, second, overlapping_pages: set[int]) -> bool:
-    """只有 PDF geometry 足以证明相邻关系时才跨 TextBlock 重建 citation。"""
+    """Rebuild cross-block citations only when PDF geometry supports adjacency. / 仅 PDF 位置证据足以证明相邻时才跨 TextBlock 重建引用。"""
 
     left, right = first.source_location, second.source_location
     if (left.file_type is not DocumentFormat.PDF or right.file_type is not DocumentFormat.PDF
@@ -226,7 +228,7 @@ def _safe_pdf_pair(first, second, overlapping_pages: set[int]) -> bool:
 
 
 def _cross_window(first, second):
-    """组合两个 block 片段时分别保留原文来源，避免虚构连续 SourceSpan。"""
+    """Retain each source span when joining blocks instead of inventing one continuous span. / 组合 block 时保留各自来源，不虚构连续 SourceSpan。"""
 
     tail_start = max(0, len(first.raw_text) - 160)
     tail, head = first.raw_text[tail_start:], second.raw_text[:100]
@@ -255,7 +257,7 @@ def _cross_window(first, second):
 
 
 def detect_citations(result: ParsingResult) -> ParsingResult:
-    """返回经验证的 CitationGroup 与 CitationOccurrence，保留 Schema 1.0。
+    """Return validated CitationGroups and occurrences within Schema 1.0. / 返回符合 Schema 1.0 的引用组合与单项。
 
     Detection stops at a supported reference cutoff. It does not decide which
     reference an occurrence matches or check APA/IEEE textual rules.
@@ -312,7 +314,7 @@ def detect_citations(result: ParsingResult) -> ParsingResult:
             continue
         text = block.raw_text
         reference_line = _REFERENCE_LINE.match(text) if result.document.citation_style is CitationStyle.APA7 else None
-        # 缺少可靠的 reference 截止点时，类似书目条目的文字不能直接判为正文 citation。
+        # Without a reliable reference cutoff, bibliography-like text is not a confirmed body citation. / 缺少可靠文献截止点时，不把书目式文字确认成正文引用。
         
         if (reference_line and cutoff is None
                 and not _PROSE_CONTINUATION.search(reference_line.group("continuation"))):

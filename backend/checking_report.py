@@ -1,6 +1,6 @@
-"""把既有 O1/O2/O3 结果整理成可 JSON 序列化的 Checking Report。
+"""Build a JSON-compatible Checking Report from existing O1/O2/O3 results. / 将已有 O1/O2/O3 结果整理成 JSON 报告。
 
-Report Builder 只转换现有判断，不重新解析文件、不调用 Crossref，也不写 Database。
+This builder does not parse files, call Crossref or write MySQL. / 本模块不重新解析文件、不请求 Crossref，也不写入 MySQL。
 """
 
 from datetime import datetime, timezone
@@ -31,7 +31,7 @@ _CONSISTENCY_COPY = {
 
 
 def _excerpt(value: str) -> str:
-    """限制报告中的原文片段长度，避免把整份上传文件复制到 report_payload。"""
+    """Limit excerpts so the report does not copy the whole document. / 限制原文片段，避免将整份文件复制进报告。"""
 
     text = " ".join(value.split())
     return text if len(text) <= _EXCERPT_LIMIT else text[:_EXCERPT_LIMIT - 1] + "…"
@@ -39,7 +39,7 @@ def _excerpt(value: str) -> str:
 
 def build_checking_report(parsing, matching, consistency, verification, textual, *,
                           checked_at: datetime | None = None) -> dict:
-    """将已计算的结果合并为一份报告；每类 finding 保留原 ID 和 SourceSpan。
+    """Combine computed results while retaining each finding ID and SourceSpan. / 合并已有结果，并保留每项 finding 的 ID 与来源。
 
     输入必须属于同一 document。`verification=None` 表示本轮没有请求 Crossref，
     而不是声称其 metadata 已验证。调用方可注入 UTC 时间以得到确定性输出。
@@ -95,7 +95,7 @@ def build_checking_report(parsing, matching, consistency, verification, textual,
             raise ValueError("Finding contains an unknown reference ID")
         source_locations = locations(spans)
         if state == "CONFIRMED" and not source_locations:
-            # 缺少可回查原文的位置时，不能把内部结论展示成 confirmed。
+            # Do not present a finding as confirmed without a traceable source location. / 缺少可回查的原文位置时，不展示为已确认问题。
             state = "REVIEW_REQUIRED"
         findings.append({
             "finding_id": f"rf{len(findings) + 1:06d}",
@@ -108,7 +108,7 @@ def build_checking_report(parsing, matching, consistency, verification, textual,
             "reference_ids": list(reference_ids),
             "source_locations": source_locations,
             "excerpt": _excerpt(excerpt),
-            # 详情只保存相关 Citation/Reference 原文；列表预览仍使用短 excerpt。
+            # Keep full related evidence in details while the list uses a short excerpt. / 详情保留相关原文，列表只显示简短预览。
             "citation_evidence": [{"citation_id": item, "text": citations[item].raw_text,
                                    "source_locations": locations(citations[item].source_spans)}
                                   for item in citation_ids],

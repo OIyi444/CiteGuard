@@ -1,6 +1,6 @@
 # CiteGuard Backend Developer Guide（后端开发指南）
 
-**状态：**本指南说明当前已实现的 Step 0–10。Step 8 把内部 O1/O2/O3 结果组成 Checking Report；Step 9 提供网页展示；Step 10 把成功检查的报告存入现有 MySQL 表，并让用户只查看自己的 History／保存报告。尚未用独立标注的 Ground Truth 验证整体准确率。Step 7 仍只覆盖有足够证据的文字规则。已批准的 FYP Problem Statement、Aim、Objectives 与 Scope 保持不变。
+**Current status / 当前状态：**本指南说明已实现的 Step 0–11 及后续获准的 V1 功能修正。Step 8 组装 O1/O2/O3 Checking Report；Step 9–11 接入网页、MySQL 保存与测试；后续 V1 任务加入 History 删除／筛选和 Profile 的 Username／头像编辑。Step 7 只覆盖有足够证据的文字规则。整体准确率尚未由独立标注的 Ground Truth 验证。已批准的 FYP Problem Statement、Aim、Objectives 与 Scope 保持不变。
 
 ## 1. Backend Architecture（后端架构）
 
@@ -63,7 +63,7 @@ Step 5B 的 `MatchingResult` 为每个 occurrence 保存 `MatchDecision` 和可�
 | `match_citations()` | `ParsingResult` → `MatchingResult` | 对应 citation 和 reference，但不直接宣称错误。 |
 | `check_consistency()` | Parsing + Matching → `ConsistencyResult` | 依据覆盖范围判断 Missing、Uncited、Duplicate。 |
 | `verify_references()` | `ParsingResult` → `CrossrefVerificationResult` | 仅按需查询可核对的期刊资料，不影响本地判断。 |
-| `check_document()` | 文件 bytes、style、ID → report dictionary | Step 8 在单一 structured pass 中连接既有 checker；默认离线，Flask 明确启用有限次数 Crossref。 |
+| `check_document()` | 文件 bytes、style、ID → report dictionary | 一次 structured pass；默认离线，Flask 启用符合条件的 Crossref 查询，不设每份文件六次上限。 |
 | `build_checking_report()` | Parsing、Matching、Consistency、Verification、Textual → report dictionary | 只统一字段、来源与计数，不重复实现 O1/O2/O3 规则。 |
 
 ## 6. DOCX/PDF Extraction（文字提取）
@@ -102,7 +102,7 @@ Step 5B 的 `MatchingResult` 为每个 occurrence 保存 `MatchDecision` 和可�
 
 `crossref_verification.py:verify_references()` 仅在明确调用时查询 Crossref。可信边界的期刊文章可用 DOI lookup；没有 DOI 时，search 需要足够的标题、作者、年份和期刊资料，最多检查前三个返回项。它比较本地与 API 字段，返回 `CONSISTENT`、`POSSIBLE_MISMATCH`、`AMBIGUOUS`、`NOT_FOUND`、`INSUFFICIENT_EVIDENCE`、`INELIGIBLE` 或 `API_UNAVAILABLE`。没有 Crossref 记录或 API 暂时不可用不等于文献错误。
 
-HTTP 429/5xx 的 `_request()` 最多尝试三次。有效 `Retry-After` 秒数或 HTTP-date 优先于较短 backoff；单次查询的 retry sleep 总预算为三秒。若服务器要求更久，返回 `API_UNAVAILABLE`，不会提前重试。同一轮中终止性的 429 也阻止新的 uncached 请求。Step 8 可选的 `max_api_requests` 再限制整次检查的实际 HTTP 次数；未尝试的条目标为 `API_UNAVAILABLE` 并说明预算已用完。真实文档内容不会整份送到 Crossref；本地结果不因 API 回应而被改写。请参阅 [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)。
+HTTP 429/5xx 的 `_request()` 最多尝试三次。有效 `Retry-After` 秒数或 HTTP-date 优先于较短 backoff；单次查询的 retry sleep 总预算为三秒。若服务器要求更久，返回 `API_UNAVAILABLE`，不会提前重试。同一轮中终止性的 429 也阻止新的 uncached 请求。Verifier 对同一轮相同 DOI/query 使用缓存，并按 Crossref 响应节奏串行请求。函数保留可选的 `max_api_requests` 参数供调用方或测试明确设置；当前 Flask `/check` **不传入**这个预算，不再以六次请求作为完成条件。真实文档内容不会整份送到 Crossref；本地结果不因 API 回应而被改写。请参阅 [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)。
 
 ## 13. Step 7 Textual Rule Checking（文字规则检查）
 
@@ -118,7 +118,7 @@ HTTP 429/5xx 的 `_request()` 最多尝试三次。有效 `Retry-After` 秒数�
 
 报告区分 `CONFIRMED`、`REVIEW_REQUIRED`、`UNVERIFIED`。Step 5C 的重复 Missing citation 已聚合为一项；报告的 `unique_missing_references` 计这类 finding，`missing_reference_occurrences` 计其中不同的 citation IDs。`DIRECT`／`PROBABLE` Matching 是可查看的结果，不当成错误。含糊关联由现有 Step 5C finding 表示，不再按 MatchDecision 重复报一次。Crossref `NOT_FOUND` 或 `API_UNAVAILABLE` 只算未验证，`POSSIBLE_MISMATCH` 需人工核对，不是确认错误。Step 7 finding 保留 rule ID；缺少 SourceSpan 的 confirmed finding 降为 review。
 
-受保护的 `POST /check` 共用上传限制及 CSRF，返回当前请求的 JSON report；Home 的 JavaScript 在收到成功响应后切换到 Report view，显示计数、findings 和证据。Step 10 在报告建立后尝试一次双表 transaction；`saved:true` 带 `check_id`，数据库不可用时 `saved:false` 仍带临时报告并明确提示未保存。旧 `/upload` 的 extraction-only JSON 不变。Inspector 的 `--report` 默认离线；仅 `--verify-crossref` 发 API 请求，最多六次 HTTP 调用。
+受保护的 `POST /check` 共用上传限制及 CSRF，返回当前请求的 JSON report。Step 10 在报告建立后尝试一次双表 transaction；`saved:true` 带 `check_id`，Home 收到后打开独立的 `/report/<check_id>`。数据库不可用时 `saved:false` 仍带临时报告，Home 在当前页面显示以免结果丢失。旧 `/upload` 的 extraction-only JSON 不变。Inspector 的 `--report` 默认离线；只有 `--verify-crossref` 才发 API 请求。
 
 ## 15. SUCCESS / PARTIAL / FAILED and Other Statuses（状态为何重要）
 
@@ -140,8 +140,8 @@ HTTP 429/5xx 的 `_request()` 最多尝试三次。有效 `Retry-After` 秒数�
 从含 `app.py` 的项目根目录运行，Inspector 默认只在终端显示结果，不保存原文：
 
 ```powershell
-& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tools\manual_test\example 03.docx --style IEEE --findings
-& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\phase2\CiteGuard_Chapter_2_V6.docx --style APA7 --matches --reference ref000001
+& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\step5b\ieee_inspection.pdf --style IEEE --findings
+& 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\step5b\ieee_inspection.pdf --style IEEE --matches --reference ref000001
 & 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\step5b\ieee_inspection.pdf --style IEEE --textual-rules
 & 'C:\Users\Admin\OneDrive\文件\Desktop\FYP\Codings\.venv\Scripts\python.exe' -m tools.inspect_document .\tests\fixtures\step5b\ieee_inspection.pdf --style IEEE --report
 ```
@@ -151,7 +151,7 @@ HTTP 429/5xx 的 `_request()` 最多尝试三次。有效 `Retry-After` 秒数�
 ## 17. Known Limitations（已知限制）与术语
 
 - 只支持 DOCX 与 selectable-text PDF、单一用户所选 APA7 或 IEEE style；扫描页、图片文字、OCR 和混合 style 不支持。
-- DOCX 没有可靠页码；复杂 PDF 多栏、表格或 font 编码可能留下 Reading Order 或字符不确定性。真实 Interim Report 的 References 页仍是 `AMBIGUOUS`。
+- DOCX 没有可靠页码；复杂 PDF 多栏、表格或 font 编码可能留下 Reading Order 或字符不确定性。后续 V1 修正已在真实 Interim Report PDF 中找出 31 条 ReferenceEntries；整体提取仍是 `PARTIAL`，其中 9 条 entry 边界保持 `AMBIGUOUS`，不能当作可信文献送 Crossref。
 - 旧 `/upload` 为兼容性仍执行 legacy 与 structured 两次提取；新 `/check` 走单次 structured pass。已保存报告可在 History 重开；若 `saved:false`，当前页面的临时报告刷新后仍会丢失。
 - 规则型 parser 可能漏掉特殊写法；Crossref 资料也可能缺失或存在变体。独立标注文档的整体 accuracy 尚未验证。
 - Step 7 目前只实现 Coverage Matrix 中证据充足的文字规则子集；严重写错而未被 Step 4 识别的表达式不会被当成 confirmed violation。
@@ -160,7 +160,7 @@ HTTP 429/5xx 的 `_request()` 最多尝试三次。有效 `Retry-After` 秒数�
 
 ## 18. Step 9 Frontend UI（网页整合）
 
-`templates/home_placeholder.html` 保留 Home 上传区，并在同页提供 Report view。Step 10 把共用画面和 `renderReport()`／`renderFindingDetail()` 分别放在 `templates/_report_view.html` 与 `static/js/report.js`，供即时结果和保存报告共同使用。用户文字始终用 `textContent` 放入 DOM，不当成 HTML。`GET /profile` 读取现有 `StudentAccount` 字段；V1 后续单独授权的 `POST /profile/username` 更新 Username，`GET/POST /profile/picture` 读取或替换头像，Email 仍只读。头像校验与私有储存在 `backend/web/profile_assets.py`，前端预览在 `static/js/profile.js`；详见 [V1 Profile 编辑说明](V1_PROFILE_USERNAME_AVATAR.md)。`GET /history` 列真实的保存记录。共用页头和 Logout 对话框分别在 `templates/_app_header.html`、`templates/_logout_dialog.html`。Step 9 原始界面说明见 [Step 9 Frontend Guide](step9_frontend_ui.md)，暂缓问题见 [Known Issues](KNOWN_ISSUES.md)。
+`templates/home_placeholder.html` 保留 Home 上传区，并在未保存时提供临时 Report view；保存成功的报告则使用 `/report/<check_id>`。共用画面和 `renderReport()`／`renderFindingDetail()` 分别在 `templates/_report_view.html` 与 `static/js/report.js`，即时和已保存报告共用 renderer。用户文字始终用 `textContent` 放入 DOM，不当成 HTML。`GET /profile` 读取现有 `StudentAccount` 字段；V1 后续单独授权的 `POST /profile/username` 更新 Username，`GET/POST /profile/picture` 读取或替换头像，Email 仍只读。头像校验与私有储存在 `backend/web/profile_assets.py`，前端预览在 `static/js/profile.js`；详见 [V1 Profile 编辑说明](V1_PROFILE_USERNAME_AVATAR.md)。`GET /history` 列真实的保存记录。共用页头和 Logout 对话框分别在 `templates/_app_header.html`、`templates/_logout_dialog.html`。Step 9 原始界面说明见 [Step 9 Frontend Guide](step9_frontend_ui.md)，Step 11 当时的问题清单见 [Known Issues](KNOWN_ISSUES.md)。
 
 ## 19. Step 10 MySQL History（报告保存和账户权限）
 
@@ -172,7 +172,7 @@ Step 11 没有改 Parsing Schema 1.0、Citation Detection、Matching 或 Consist
 
 `static/js/report.js:sourceLocation()` 把 DOCX 的 zero-based paragraph index **仅在显示时**加一；PDF 的 physical page number 不变。`sourceLocations()` 将重复的同页标签压缩为一次展示，原始 SourceSpans 和 Citation IDs 仍在报告中。Finding 列表增加原文 excerpt，方便分辨 `[1]` 和 `[2]` 等同名问题；原文使用 `textContent`，避免被解释成 HTML。详情仍有完整 excerpt、Source 位置、相关 IDs 与证据。`PARTIAL` 时 Report 提示只覆盖可靠提取的文字，并列出已有 Diagnostics；Crossref 的 request budget、API unavailable、no record、insufficient evidence 和 ineligible 都有不同说明，不把未验证项目称为确认错误。
 
-Step 11 当时的 Home 只有 “Saved Checks” 入口，真实记录只在 `/history` 查询；V1 后续 UI 修正已改为真实 Recent Checks，见下一节。Step 11 原始测试结果、FYP Test Case 表和无法执行的外部服务验证仍见 [Step 11 System Testing](step11_system_testing.md)。
+本节记录 **Step 11 当时** 的显示状态；其后 V1 已把 Home 改成真实 Recent Checks，并移除标准报告中的诊断横幅及未能核实的独立 Crossref 行。原始测试结果、FYP Test Case 表和当时无法执行的外部服务验证仍见 [Step 11 System Testing](step11_system_testing.md)。
 
 ## 21. V1 Frontend UI 修正：Recent Checks、Pagination 与 Report
 
@@ -185,3 +185,13 @@ Report 的根本排版问题来自长 Reference/DOI 文字影响 Grid 的 min-co
 ## 22. V1 History 删除与 Report prototype 对齐
 
 Home／History 现在有紧凑行与手动 Trash button。点击先打开确认 dialog；真正删除由带 Session CSRF token 的 POST 请求执行。`backend/report_store.py:delete_record()` 在同一 MySQL transaction 中先删 `CheckingReport`，再删当前账户的 `CheckingRecord`，因为真实外键没有 cascade。删除末页最后一条后，History 会跳回有效页码。Report 底部的冗余 Matching/Crossref 列表已从网页移除，后端结果和 O2 Finding 不受影响。详情卡及 Summary 的布局参考原始 APA7／IEEE HTML prototype，Review State 仍由真实 Report JSON 决定。完整流程与限制见 [V1 History Delete and Report UI](v1_history_delete_report_ui.md)。
+
+## 23. Current V1 Web Behaviour（当前 V1 网页行为）
+
+**History filters / 历史筛选：**`backend/web/accounts.py:_history_filters()` validates an optional APA7/IEEE style and UTC date. `backend/report_store.py:_record_where()` supplies the same parameterised owner/style/date condition to `count_records()` and `list_records()`; each page contains up to ten newest records, ordered by timestamp and `check_id`. The native date input is limited to the current UTC date; `static/js/history_filters.js` submits the filters. / 筛选与页数使用同一账户及日期条件，删除后会重新计算有效页码。
+
+**Profile / 个人资料：**`backend/web/accounts.py` checks the signed-in student before changing Username or avatar. `backend/web/profile_assets.py:save_avatar()` verifies image content, removes source metadata and saves a centred square WebP image in the private instance avatar directory. `static/js/profile.js` provides the inline edit and preview; Email is display-only. / Username 更新不改变 `student_id`，既有报告仍归属同一账户。
+
+**Report presentation / 报告呈现：**`static/js/report.js:renderReport()` filters standalone Crossref lookup limitations from the **visible** findings, counts only the remaining rows in the three summary cards, and retains the original findings and verification data in the stored JSON. A genuine Crossref metadata difference and supported O1/O3 issue remain visible. The list shows a concise excerpt and a finding-type tag; selecting a row calls `renderFindingDetail()` for full relevant text and source location. / 网页隐藏单纯无法核实的提示，不删除后端证据，也不把失败查询算成验证成功。成功的 Direct Match 不被当作问题行。
+
+**Processing state / 处理状态：**`static/js/home.js` validates the file and selected style, then shows a modal processing dialog while `POST /check` is pending. It disables repeat submissions and restores controls after a response or failure. A browser-level leave warning is advisory, not a guarantee that navigation can be prevented. / 处理中的遮罩不会显示虚构的进度百分比。

@@ -1,6 +1,8 @@
-"""解析 APA/IEEE ReferenceEntry 的 metadata，不臆造缺失字段。
+"""Parse APA/IEEE ReferenceEntry metadata without inventing missing fields. / 解析 APA/IEEE 文献资料，不臆造缺失字段。
 
-每个 PRESENT ParsedField 均映射回原 TextBlock；来源类型或字段不确定时明确保留 partial/unresolved 状态。"""
+Every PRESENT ParsedField maps to source TextBlocks; uncertain source type or
+fields remain partial/unresolved. / 每个 PRESENT 字段都对应原文；类型或字段不确定时保留相应状态。
+"""
 
 from dataclasses import replace
 import re
@@ -49,7 +51,7 @@ def _ieee_journal_supported(text: str) -> bool:
 
 
 class _SourceMap:
-    """将组合后的 entry 文字映射回各原始 TextBlock 与 raw offset。"""
+    """Map reconstructed entry text to original TextBlocks and raw offsets. / 将重建的条目文字映射回原 TextBlock 与 offset。"""
 
     def __init__(self, entry: ReferenceEntry, blocks: dict):
         self.raw = entry.raw_text
@@ -65,7 +67,7 @@ class _SourceMap:
             raise ValueError("ReferenceEntry text cannot be mapped exactly to source blocks")
 
     def field(self, start: int, end: int, *, value: str | None = None) -> ParsedField | None:
-        """只有字段文字有 SourceSpan 时才建立 PRESENT ParsedField。"""
+        """Create a PRESENT ParsedField only with a supporting SourceSpan. / 仅字段有来源证据时建立 PRESENT ParsedField。"""
 
         if start >= end or not self.raw[start:end].strip():
             return None
@@ -93,8 +95,8 @@ def _doi_and_url(source: _SourceMap):
     doi = None
     if doi_match:
         end = doi_match.end("doi")
-        # PDF 可在 DOI 的连字符后换 block；保留 raw_value 和两个 SourceSpans，
-        # 只在紧接数字后缀时重建查询用的 DOI value。
+        # PDF may split a DOI after a hyphen; preserve raw text and both SourceSpans. / PDF 可在 DOI 连字符处换 block；保留原文和两段来源。
+        # Rebuild the lookup DOI only when a numeric suffix follows immediately. / 仅数字后缀紧接时才重建查询用 DOI。
         wrapped_tail = (re.match(r"\s+(?P<tail>\d[\w./-]+)", raw[end:])
                         if raw[end - 1] == "-" else None)
         if wrapped_tail:
@@ -115,7 +117,7 @@ def _doi_and_url(source: _SourceMap):
 
 
 def _apa_authors(source: _SourceMap, end: int):
-    """解析个人或组织作者；title-first 内容不能臆造成作者。"""
+    """Parse personal or organisation authors without inventing one for title-first entries. / 解析个人或机构作者，不为标题先行条目臆造作者。"""
 
     prefix = source.raw[:end].rstrip()
     if not prefix:
@@ -140,7 +142,7 @@ def _apa_authors(source: _SourceMap, end: int):
     candidate = prefix.rstrip(".").strip()
     if not candidate:
         return (), None
-    # 句子式开头更可能是 title-first reference，不应凭首词臆造 organisation author。
+    # A sentence-like opening may be a title-first entry, not an organisation author. / 句子式开头可能是标题先行条目，不能凭首词臆造机构作者。
     words = candidate.split()
     organisation = (len(words) == 1 and candidate[0].isupper()
                     or bool(_ORG_ENDING.search(candidate))
@@ -153,7 +155,7 @@ def _apa_authors(source: _SourceMap, end: int):
 
 
 def _apa(source: _SourceMap):
-    """从一个已分段的 ReferenceEntry 读取 APA 作者、日期、标题与来源字段。"""
+    """Read APA author, date, title and source fields from one segmented entry. / 从一条已分段文献读取 APA 作者、日期、标题与来源。"""
 
     raw = source.raw
     date = _APA_DATE.search(raw)
@@ -217,7 +219,7 @@ def _apa(source: _SourceMap):
 
 
 def _ieee(source: _SourceMap):
-    """根据 ReferenceEntry 原文读取 IEEE 引号标题和期刊字段。"""
+    """Read IEEE quoted titles and journal fields from original entry text. / 从条目原文读取 IEEE 引号标题与期刊字段。"""
 
     raw = source.raw
     label = re.match(r"\[\d+\]\s*", raw)
@@ -252,7 +254,7 @@ def _ieee(source: _SourceMap):
     doi_match = _DOI.search(raw)
     url_match = _URL.search(raw)
     access_match = _IEEE_ACCESS.search(raw, quoted.end() if quoted else body_start)
-    # Access date、URL 与 DOI 不属于发表年份搜索范围，避免误取较晚的年份。
+    # Exclude access dates, URLs and DOIs from publication-year search. / 查找发表年份时排除访问日期、URL 与 DOI。
     year_limit = min((match.start() for match in (doi_match, url_match, access_match) if match),
                      default=len(raw))
     page_match = _IEEE_PAGES.search(raw, body_start, year_limit)
@@ -280,7 +282,7 @@ def _parse_entry(entry: ReferenceEntry, blocks: dict):
     fields = _apa(source) if entry.citation_style is CitationStyle.APA7 else _ieee(source)
     authors, date, year, suffix, title, journal, volume, issue, pages, article = fields
     doi, url = _doi_and_url(source)
-    # NeurIPS 是 conference proceedings；其系列也有 vol.，不能只凭卷号归为 Journal。
+    # NeurIPS proceedings also use volume numbers, which alone do not prove journal type. / NeurIPS 会议论文集也有卷号，不能仅凭卷号判为期刊。
     conference_series = bool(journal and re.search(
         r"\b(?:NeurIPS|NIPS)\b|Advances in Neural Information Processing Systems",
         journal.value, re.I))
@@ -320,7 +322,7 @@ def _parse_entry(entry: ReferenceEntry, blocks: dict):
 
 
 def parse_reference_metadata(result: ParsingResult) -> ParsingResult:
-    """附加 Schema 1.0 metadata，不改动 entry 边界或 citation。"""
+    """Attach Schema 1.0 metadata without changing entry boundaries or citations. / 附加 Schema 1.0 资料，不修改条目边界或引用。"""
     validate_step3_result(result)
     blocks = {block.block_id: block for block in result.text_blocks}
     entries = []

@@ -1,4 +1,4 @@
-"""处理忘记密码邮件、重发及密码更新，维持 token 和 Session 的安全规则。"""
+"""Handle reset emails, resends and password updates with token/session safeguards. / 处理重设邮件、重发和密码修改，并维持 token 与 Session 安全规则。"""
 
 import hashlib
 import hmac
@@ -187,7 +187,7 @@ def handle_forgot_password(get_connection, reset_delivery_config, send_reset_ema
             ), 400
 
         
-        # Every allowed request gets a new token; older valid links remain usable.
+        # Give each allowed request a new token while older valid links remain usable. / 每次获准申请都会生成新 token，旧的有效链接仍可使用。
         token = secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         cursor.execute(

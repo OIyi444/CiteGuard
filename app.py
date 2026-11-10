@@ -1,6 +1,8 @@
-"""配置 CiteGuard 的 Flask 路由、Session 和上传入口。
+"""Configure CiteGuard routes, sessions and upload endpoints. / 配置 CiteGuard 路由、Session 与上传入口。
 
-账号流程交给 backend.web；上传路由保留现有文字提取响应，同时在内部运行结构化处理。"""
+Account flows live in backend.web. / 账号流程由 backend.web 处理。
+The legacy upload response remains extraction-only. / 旧上传响应仍只提供文字提取结果。
+"""
 
 import os
 import smtplib
@@ -62,7 +64,7 @@ if not app.secret_key:
 
 @app.route("/")
 def home():
-    """Send guests to sign-in and signed-in visitors to the protected home."""
+    """Route guests to sign-in and signed-in users to Home. / 将访客引向登录页，已登录用户引向 Home。"""
     return redirect(url_for("student_home" if session.get("student_id") is not None else "login"))
 
 @app.route("/register", methods=["GET", "POST"])
@@ -195,7 +197,7 @@ def profile_picture():
 
 @app.context_processor
 def profile_picture_context():
-    """所有既有页面的 Header 使用同一账户图片；无图片时保留首字母。"""
+    """Share one account avatar across headers, falling back to the initial. / 所有页面共用账户头像；没有图片时显示首字母。"""
 
     student_id = session.get("student_id")
     picture = avatar_path(app.instance_path, student_id) if student_id is not None else None
@@ -219,7 +221,7 @@ def saved_report(check_id):
 
 # Accept an authenticated upload for text extraction only. / 仅为已登录用户提取上传文件的文字。
 class _UploadRejected(Exception):
-    """将共同的上传验证错误交回 route，不泄漏文件内容。"""
+    """Return shared upload errors to routes without exposing file content. / 将共用上传错误交回路由，不泄漏文件内容。"""
 
     def __init__(self, message, status):
         self.message = message
@@ -227,7 +229,7 @@ class _UploadRejected(Exception):
 
 
 def _read_validated_upload():
-    """只读取一次上传 bytes；旧 `/upload` 与新 `/check` 共用认证、CSRF 和限制。"""
+    """Read upload bytes once and share auth, CSRF and limits across routes. / 只读取一次上传内容；两个路由共用认证、CSRF 和限制。"""
 
     if session.get("student_id") is None:
         raise _UploadRejected("Please sign in before uploading a document.", 401)
@@ -260,7 +262,7 @@ def _read_validated_upload():
 
 @app.post("/upload")
 def upload_document():
-    """验证已登录用户的上传，并维持现有文字提取响应契约。"""
+    """Validate the protected upload and retain its extraction-only response. / 验证受保护的上传，并保持仅文字提取的响应契约。"""
 
     try:
         data, filename, style = _read_validated_upload()
@@ -276,7 +278,7 @@ def upload_document():
                             structured.reference_region.status.value,
                             len(structured.reference_entries))
         except Exception:
-            # 结构化 pipeline 失败时保留既有上传响应；内部错误仍会记录供排查。
+            # Preserve the legacy upload response if structured processing fails; log the failure. / 结构化处理失败时保留旧上传响应，并记录错误供排查。
             app.logger.exception("Step 0-3 processing failed after text extraction")
         response = jsonify(
             message="Text extracted successfully. Citation checking is coming later.",
@@ -302,7 +304,7 @@ def upload_document():
 
 @app.post("/check")
 def check_uploaded_document():
-    """完成结构化检查，并在同一请求内尝试保存当前用户的报告。"""
+    """Run structured checking and try saving this user's report in the same request. / 执行结构化检查，并在同一请求内尝试保存当前用户报告。"""
 
     try:
         data, filename, style = _read_validated_upload()

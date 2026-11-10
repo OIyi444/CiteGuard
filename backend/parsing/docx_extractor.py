@@ -1,6 +1,8 @@
-"""将 DOCX 正文提取为带 SourceSpan 的 Step 0 TextBlock。
+"""Extract DOCX body text into Step 0 TextBlocks with SourceSpans. / 将 DOCX 正文提取为带 SourceSpan 的 TextBlock。
 
-读取前检查 ZIP 限制；页眉、页脚及不支持的嵌入内容通过 diagnostic 表示，不假装已经提取。"""
+Check ZIP safety limits first; unsupported content remains diagnostic evidence.
+/ 先检查 ZIP 安全限制；不支持的内容以 diagnostic 记录，不假装已提取。
+"""
 
 from io import BytesIO
 from xml.etree import ElementTree
@@ -20,7 +22,7 @@ from .offsets import CharacterOrigin, OffsetMap
 from .validation import validate_extraction_result
 
 
-# 沿用现有上传限制，确保 DOCX extractor 不会放宽文件安全边界。
+# Keep DOCX extraction within the existing upload safety limits. / DOCX 提取沿用上传安全限制，不放宽边界。
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_DOCX_ENTRIES = 1000
 MAX_DOCX_UNCOMPRESSED = 50 * 1024 * 1024
@@ -51,7 +53,7 @@ UNSUPPORTED_TAGS = set().union(*(tags for _, tags, _ in UNSUPPORTED_BODY))
 
 
 def _plain_image(drawing) -> bool:
-    """Recognise an ordinary picture without text-bearing drawing content."""
+    """Recognise an ordinary picture without text-bearing drawing content. / 识别没有文字内容的普通图片。"""
 
     graphics = [node for node in drawing.iter() if node.tag == f"{{{DRAWING_NS}}}graphicData"]
     return (bool(graphics)
@@ -63,7 +65,7 @@ def _plain_image(drawing) -> bool:
 
 
 class DocxInputError(ValueError):
-    """The extractor was called with an unsupported input type or metadata."""
+    """Signal unsupported extractor input or metadata. / 表示提取器收到不支持的输入或资料。"""
 
 
 class _InvalidPackage(ValueError):
@@ -93,7 +95,7 @@ def _read_input(source) -> bytes:
 
 
 def _package_parts(data: bytes) -> dict[str, bytes]:
-    """先验证 DOCX ZIP 限制，再读取诊断所需 XML；避免直接信任上传文件。"""
+    """Check DOCX ZIP limits before reading diagnostic XML. / 读取诊断 XML 前检查 DOCX ZIP 限制，不直接信任上传文件。"""
 
     if not data.startswith(b"PK\x03\x04"):
         raise _InvalidPackage("Invalid DOCX package signature.")
@@ -118,7 +120,7 @@ def _package_parts(data: bytes) -> dict[str, bytes]:
 
 
 def _analysis_with_origins(raw_text: str, block_id: str) -> tuple[str, OffsetMap]:
-    """标准化空白时逐字记录原文 offset，确保 SourceSpan 仍可回溯。"""
+    """Record raw offsets during whitespace normalisation so SourceSpans remain traceable. / 标准化空白时逐字记录原文 offset，保留可回查的 SourceSpan。"""
 
     analysis = []
     origins = []
@@ -141,7 +143,7 @@ def _paragraph_text(paragraph: Paragraph) -> str:
 
 
 def _unsupported_codes(parts: dict[str, bytes]) -> list[tuple[str, str]]:
-    """区分未提取的 Word 文字与普通图片，避免无意义的 PARTIAL 状态。"""
+    """Distinguish omitted Word text from ordinary images to avoid needless PARTIAL. / 区分未提取的 Word 文字与普通图片，避免无意义的 PARTIAL。"""
 
     try:
         body = ElementTree.fromstring(parts["word/document.xml"])
@@ -178,7 +180,7 @@ def _unsupported_codes(parts: dict[str, bytes]) -> list[tuple[str, str]]:
 
 def extract_docx(source, *, document_id: str, filename: str,
                  citation_style: CitationStyle) -> DocumentExtractionResult:
-    """返回符合 Step 0 contract 的正文 TextBlock 和 diagnostics。
+    """Return body TextBlocks and diagnostics under the Step 0 contract. / 返回符合 Step 0 契约的正文 TextBlock 和诊断。
 
     `source` may be bytes or a binary stream. DOCX has no reliable physical
     page numbers here, so locations use paragraph and table paths.
@@ -248,7 +250,7 @@ def extract_docx(source, *, document_id: str, filename: str,
         seen_cells = set()
         for row_index, row in enumerate(table.rows):
             for cell_index, cell in enumerate(row.cells):
-                # 合并单元格在 python-docx 的 row 视图可能重复出现，避免重复提取文字。
+                # Merged cells can repeat in python-docx row views; avoid duplicate text. / 合并单元格在 row 视图可能重复，需避免重复提取。
                 cell_key = cell._tc
                 if cell_key in seen_cells:
                     continue
