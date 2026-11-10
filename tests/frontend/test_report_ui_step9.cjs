@@ -23,6 +23,9 @@ class Element {
     set innerHTML(_) { throw new Error("Document text must not be interpreted as HTML"); }
     addEventListener(name, callback) { this.listeners[name] = callback; }
     setAttribute(name, value) { this[name] = value; }
+    removeAttribute(name) { delete this[name]; }
+    showModal() { this.open = true; }
+    close() { this.open = false; }
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = [...children]; this._text = ""; }
     focus() { this.focused = true; }
@@ -37,7 +40,7 @@ function loadHomeScript() {
         "report-counts", "report-findings",
         "report-finding-list", "report-detail", "report-back", "report-title", "report-meta",
         "report-style", "report-checked", "report-file-icon", "report-total",
-        "report-save-status"];
+        "report-save-status", "processing-dialog"];
     const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
     elements["report-view"].hidden = true;
     elements["report-panel"].hidden = true;
@@ -46,14 +49,17 @@ function loadHomeScript() {
     const document = {
         getElementById: id => elements[id],
         createElement: tag => { created.push(tag); return new Element(tag); },
+        body: new Element("body"),
     };
-    const context = vm.createContext({document, window: {location: {assign() {}}},
+    const windowListeners = {};
+    const context = vm.createContext({document, window: {location: {assign() {}},
+        addEventListener(name, callback) { windowListeners[name] = callback; }},
         fetch() { throw new Error("renderReport must not fetch"); }, FormData: class { append() {} }});
     for (const name of ["report.js", "home.js"]) {
         const file = path.join(__dirname, "..", "..", "static", "js", name);
         vm.runInContext(fs.readFileSync(file, "utf8"), context, {filename: file});
     }
-    return {elements, context, created};
+    return {elements, context, created, windowListeners};
 }
 
 test("Home keeps permanent upload guidance and places validation below the controls", () => {
@@ -180,7 +186,7 @@ test("Report keeps backend matching and Crossref data without a redundant result
     assert.equal(context.sampleReport.verification[0].status, "NOT_FOUND");
 });
 
-test("O2 summary shows successful checks without treating them as issue findings", () => {
+test("O2 summary counts visible issues rather than successful processing statistics", () => {
     const {elements, context} = loadHomeScript();
     context.sampleReport = {...report, findings: [], matching: [
         {citation_id: "cit1", status: "DIRECT"},
@@ -194,10 +200,9 @@ test("O2 summary shows successful checks without treating them as issue findings
             O2: {confirmed: 0, review_required: 0, unverified: 0}}}};
     vm.runInContext("renderReport(sampleReport)", context);
     const o2 = elements["report-counts"].children[1];
-    assert.match(o2.textContent, /1 direct match/);
-    assert.match(o2.textContent, /1 probable link/);
-    assert.match(o2.textContent, /1 reference verified/);
-    assert.match(o2.textContent, /0 confirmed/);
+    assert.match(o2.textContent, /0 Likely Matches/);
+    assert.match(o2.textContent, /0 Crossref Differences/);
+    assert.doesNotMatch(o2.textContent, /direct match|probable link|reference verified|confirmed/);
     assert.doesNotMatch(elements["report-findings"].textContent, /Possible Citation/);
 });
 
@@ -272,15 +277,38 @@ test("Crossref-only limitations do not inflate visible totals or hide real issue
         {reference_id: "ref000002", status: "CONSISTENT"}]};
     vm.runInContext("renderReport(sampleReport)", context);
     assert.equal(elements["report-findings"].children.length, 4);
-    assert.match(elements["report-total"].textContent,
-        /^4 findings · 1 confirmed · 3 review required · 0 could not verify$/);
+    assert.equal(elements["report-total"].textContent, "4 findings");
     assert.doesNotMatch(elements["report-findings"].textContent,
         /CROSSREF_NOT_FOUND|CROSSREF_API_UNAVAILABLE|CROSSREF_AMBIGUOUS/);
     assert.match(elements["report-findings"].textContent, /Possible Crossref difference/);
-    assert.match(elements["report-counts"].children[1].textContent, /2 review/);
-    assert.match(elements["report-counts"].children[1].textContent, /1 reference verified/);
+    assert.match(elements["report-counts"].children[1].textContent, /Crossref Differences/);
+    assert.doesNotMatch(elements["report-counts"].children[1].textContent, /reference verified/);
     assert.equal(context.sampleReport.findings.length, 9);
     assert.equal(context.sampleReport.verification[0].status, "NOT_FOUND");
+});
+
+test("Summary cards count visible finding types for an older saved report", () => {
+    const {elements, context} = loadHomeScript();
+    const base = report.findings[0];
+    const uncertain = report.findings[1];
+    context.sampleReport = {...report, findings: [
+        base,
+        {...base, finding_id: "missing2"},
+        {...base, finding_id: "uncited", issue_type: "UNCITED_REFERENCE"},
+        {...base, finding_id: "duplicate", issue_type: "DUPLICATE_REFERENCE"},
+        uncertain,
+        {...uncertain, finding_id: "possible", citation_ids: ["cit4"]},
+        {...uncertain, finding_id: "difference", issue_type: "CROSSREF_POSSIBLE_MISMATCH"},
+        {...uncertain, finding_id: "rule", objective: "O3", issue_type: "IEEE_TERMINAL_PERIOD"},
+        {...uncertain, finding_id: "hidden", issue_type: "CROSSREF_API_UNAVAILABLE"},
+    ], matching: [{citation_id: "cit000003", reason: "accent_folded_author", status: "PROBABLE"}]};
+    vm.runInContext("renderReport(sampleReport)", context);
+    assert.equal(elements["report-total"].textContent, "8 findings");
+    const cards = elements["report-counts"].children;
+    assert.match(cards[0].textContent, /4.*2 Missing · 1 Uncited · 1 Duplicate/);
+    assert.match(cards[1].textContent, /3.*1 Likely Matches · 1 Possible Matches · 1 Crossref Differences/);
+    assert.match(cards[2].textContent, /1.*1 Rule Finding/);
+    assert.equal(elements["report-findings"].children.length, 8);
 });
 
 test("Six prototype finding tags keep issue type separate from review state", () => {
@@ -371,6 +399,59 @@ test("Check submits the selected file, style and CSRF token, then shows the repo
     await elements["check-button"].listeners.click();
     assert.equal(elements["report-view"].hidden, false);
     assert.equal(elements["check-button"].disabled, false);
+});
+
+test("Pending check blocks repeated submissions and in-app interaction", async () => {
+    const {elements, context, windowListeners} = loadHomeScript();
+    context.sampleFile = {name: "paper.docx", size: 120};
+    vm.runInContext("chooseFile(sampleFile)", context);
+    elements["citation-style"].value = "apa7";
+    let resolveRequest;
+    let requests = 0;
+    context.fetch = () => {
+        requests++;
+        return new Promise(resolve => { resolveRequest = resolve; });
+    };
+    const pending = elements["check-button"].listeners.click();
+    await Promise.resolve();
+    assert.equal(elements["processing-dialog"].open, true);
+    assert.equal(context.document.body["aria-busy"], "true");
+    assert.equal(elements["check-button"].disabled, true);
+    await elements["check-button"].listeners.click();
+    assert.equal(requests, 1);
+    let cancelled = false;
+    elements["processing-dialog"].listeners.cancel({preventDefault() { cancelled = true; }});
+    assert.equal(cancelled, true);
+    let warned = false;
+    const leave = {preventDefault() { warned = true; }};
+    windowListeners.beforeunload(leave);
+    assert.equal(warned, true);
+    resolveRequest({ok: true, status: 200, json: async () => ({report, message: "Ready"})});
+    await pending;
+    assert.equal(elements["processing-dialog"].open, false);
+    assert.equal(elements["check-button"].disabled, false);
+    assert.equal(context.document.body["aria-busy"], undefined);
+    assert.equal(context.document.getElementById("report-view").hidden, false);
+});
+
+test("A failed request clears the overlay and permits another check", async () => {
+    const {elements, context} = loadHomeScript();
+    context.sampleFile = {name: "paper.pdf", size: 120};
+    vm.runInContext("chooseFile(sampleFile)", context);
+    elements["citation-style"].value = "ieee";
+    let requests = 0;
+    context.fetch = async () => {
+        requests++;
+        if (requests === 1) throw new Error("network timeout");
+        return {ok: true, status: 200, json: async () => ({report, message: "Ready"})};
+    };
+    await elements["check-button"].listeners.click();
+    assert.equal(elements["processing-dialog"].open, false);
+    assert.equal(elements["check-button"].disabled, false);
+    assert.match(elements["upload-feedback"].textContent, /try again/);
+    await elements["check-button"].listeners.click();
+    assert.equal(requests, 2);
+    assert.equal(elements["report-view"].hidden, false);
 });
 
 test("Failed check keeps Home visible and displays the server error", async () => {

@@ -91,6 +91,12 @@
 
     {% include '_report_view.html' %}
 
+    <dialog class="processing-dialog" id="processing-dialog" aria-labelledby="processing-title" aria-describedby="processing-description">
+        <span class="processing-spinner" aria-hidden="true"></span>
+        <h2 id="processing-title">Checking your document...</h2>
+        <p id="processing-description">CiteGuard is reviewing the citations and references. Please wait.</p>
+    </dialog>
+
     {% set delete_source = 'home' %}
     {% include '_delete_history_dialog.html' %}
     {% include '_logout_dialog.html' %}

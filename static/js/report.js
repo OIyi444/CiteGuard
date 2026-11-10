@@ -186,22 +186,12 @@ function renderReport(report, saveMessage = "", saved = true) {
     reportFileIcon.className = "report-file-icon file-" +
         report.document.document_type.toLowerCase();
     const visibleFindings = report.findings.filter(item => !hiddenCrossrefTypes.has(item.issue_type));
-    const visibleCounts = Object.fromEntries(Object.keys(objectiveLabels).map(name =>
-        [name, {confirmed: 0, review_required: 0, unverified: 0}]));
-    const totals = {confirmed: 0, review_required: 0, unverified: 0};
-    for (const finding of visibleFindings) {
-        const key = {CONFIRMED: "confirmed", REVIEW_REQUIRED: "review_required",
-            UNVERIFIED: "unverified"}[finding.state];
-        visibleCounts[finding.objective][key] += 1;
-        totals[key] += 1;
-    }
-    reportTotal.textContent = visibleFindings.length + " findings · " +
-        totals.confirmed + " confirmed · " +
-        totals.review_required + " review required · " +
-        totals.unverified + " could not verify";
+    reportTotal.textContent = visibleFindings.length +
+        (visibleFindings.length === 1 ? " finding" : " findings");
     reportCounts.replaceChildren();
     for (const [objective, label] of Object.entries(objectiveLabels)) {
-        const row = visibleCounts[objective];
+        const items = visibleFindings.filter(item => item.objective === objective);
+        const countType = type => items.filter(item => item.issue_type === type).length;
         const card = document.createElement("div");
         const icon = document.createElement("span");
         icon.className = "report-summary-icon";
@@ -211,27 +201,25 @@ function renderReport(report, saveMessage = "", saved = true) {
         content.className = "report-summary-content";
         card.className = `report-summary-card report-${objective.toLowerCase()}`;
         const count = document.createElement("strong");
-        count.textContent = String(row.confirmed + row.review_required + row.unverified);
+        count.textContent = String(items.length);
         const heading = document.createElement("span");
         heading.textContent = label;
         const detail = document.createElement("small");
-        detail.textContent = `${row.confirmed} confirmed · ${row.review_required} review · ${row.unverified} unverified`;
-        content.append(count, heading, detail);
-        if (objective === "O2") {
-            // 成功匹配和 Crossref 一致属于已完成的检查，不应伪装成 confirmed issue。
-            const direct = (report.matching || []).filter(item =>
-                item.status === "DIRECT").length;
-            const probable = (report.matching || []).filter(item =>
-                item.status === "PROBABLE").length;
-            const verified = (report.verification || []).filter(item =>
-                item.status === "CONSISTENT").length;
-            const completed = document.createElement("small");
-            completed.textContent = `${direct} direct match${direct === 1 ? "" : "es"} · ` +
-                `${probable} probable link${probable === 1 ? "" : "s"} · ` +
-                (report.crossref_requested === false ? "Crossref not requested" :
-                    `${verified} reference${verified === 1 ? "" : "s"} verified`);
-            content.append(completed);
+        if (objective === "O1") {
+            detail.textContent = `${countType("MISSING_REFERENCE")} Missing · ` +
+                `${countType("UNCITED_REFERENCE")} Uncited · ` +
+                `${countType("DUPLICATE_REFERENCE")} Duplicate`;
+            const numbering = countType("NUMBERING_CONFLICT");
+            if (numbering) detail.textContent += ` · ${numbering} Numbering`;
+        } else if (objective === "O2") {
+            const tagCount = tag => items.filter(item => findingTag(item, report)[0] === tag).length;
+            detail.textContent = `${tagCount("Likely match")} Likely Matches · ` +
+                `${tagCount("Possible match")} Possible Matches · ` +
+                `${countType("CROSSREF_POSSIBLE_MISMATCH")} Crossref Differences`;
+        } else {
+            detail.textContent = `${items.length} Rule Finding${items.length === 1 ? "" : "s"}`;
         }
+        content.append(count, heading, detail);
         card.append(icon, content);
         reportCounts.append(card);
     }

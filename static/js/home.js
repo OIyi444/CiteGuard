@@ -8,8 +8,27 @@ const styleSelect = document.getElementById("citation-style");
 const feedback = document.getElementById("upload-feedback");
 const checkButton = document.getElementById("check-button");
 const uploadCsrf = document.getElementById("upload-csrf");
+const processingDialog = document.getElementById("processing-dialog");
 const maxFileSize = 10 * 1024 * 1024;
 let selectedFile = null;
+let processing = false;
+
+processingDialog.addEventListener("cancel", event => event.preventDefault());
+window.addEventListener("beforeunload", event => {
+    if (processing) {
+        event.preventDefault();
+        event.returnValue = "";
+    }
+});
+
+function endProcessing() {
+    processing = false;
+    if (processingDialog.open) processingDialog.close();
+    document.body.removeAttribute("aria-busy");
+    checkButton.disabled = false;
+    fileInput.disabled = false;
+    styleSelect.disabled = false;
+}
 
 function fileError(file) {
     if (!file) {
@@ -89,6 +108,7 @@ dropzone.addEventListener("drop", (event) => {
 });
 
 checkButton.addEventListener("click", async () => {
+    if (processing) return;
     const error = fileError(selectedFile);
     if (!selectedFile && !styleSelect.value) {
         showUploadMessage("Select a file and citation style.");
@@ -102,9 +122,12 @@ checkButton.addEventListener("click", async () => {
     } else {
         showUploadMessage();
         showFeedback("Checking document...");
+        processing = true;
         checkButton.disabled = true;
         fileInput.disabled = true;
         styleSelect.disabled = true;
+        document.body.setAttribute("aria-busy", "true");
+        processingDialog.showModal();
         const body = new FormData();
         body.append("document", selectedFile);
         body.append("citation_style", styleSelect.value);
@@ -117,10 +140,12 @@ checkButton.addEventListener("click", async () => {
             });
             const result = await response.json();
             if (response.status === 401) {
+                endProcessing();
                 window.location.assign("/login");
                 return;
             }
             if (response.ok && result.saved === true && Number.isInteger(result.check_id)) {
+                endProcessing();
                 window.location.assign(`/report/${result.check_id}?from=home`);
                 return;
             }
@@ -142,9 +167,7 @@ checkButton.addEventListener("click", async () => {
             reportView.hidden = true;
             showFeedback("The upload could not be completed. Please try again.");
         } finally {
-            checkButton.disabled = false;
-            fileInput.disabled = false;
-            styleSelect.disabled = false;
+            endProcessing();
         }
     }
 });

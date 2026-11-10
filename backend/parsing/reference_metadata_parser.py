@@ -280,7 +280,13 @@ def _parse_entry(entry: ReferenceEntry, blocks: dict):
     fields = _apa(source) if entry.citation_style is CitationStyle.APA7 else _ieee(source)
     authors, date, year, suffix, title, journal, volume, issue, pages, article = fields
     doi, url = _doi_and_url(source)
-    if journal and volume:
+    # NeurIPS 是 conference proceedings；其系列也有 vol.，不能只凭卷号归为 Journal。
+    conference_series = bool(journal and re.search(
+        r"\b(?:NeurIPS|NIPS)\b|Advances in Neural Information Processing Systems",
+        journal.value, re.I))
+    if conference_series:
+        source_type, type_status = SourceType.CONFERENCE_PAPER, SourceTypeStatus.UNCERTAIN
+    elif journal and volume:
         source_type, type_status = SourceType.JOURNAL_ARTICLE, SourceTypeStatus.SUPPORTED
     elif title and re.search(r"\b(?:Proceedings|Conference|Workshop)\b", source.raw, re.I):
         source_type, type_status = SourceType.CONFERENCE_PAPER, SourceTypeStatus.UNCERTAIN

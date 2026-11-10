@@ -57,7 +57,7 @@ test("Report HTML follows the prototype structure without the old results sectio
     assert.match(template, /report-summary-section/);
     assert.match(template, /report-overview-document/);
     assert.match(template, /Detailed Findings/);
-    assert.match(template, /Review State/);
+    assert.match(template, /Status/);
     assert.match(template, /report-detail/);
     assert.doesNotMatch(template, /Matching and Crossref results/);
     assert.doesNotMatch(template, /id="report-matching"|id="report-crossref"/);

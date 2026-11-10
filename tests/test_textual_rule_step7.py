@@ -160,6 +160,29 @@ def test_ieee_journal_order_uses_source_blocks_for_wrapped_entry(fmt):
     assert findings[0].reference_ids == (entry.reference_id,)
 
 
+@pytest.mark.parametrize("fmt", ("docx", "pdf"))
+def test_ieee_conference_series_with_volume_is_not_a_journal_order_violation(fmt):
+    parsed, result = _check([
+        "Prior work [1] supports this.", "References",
+        '[1] I. Goodfellow et al., “Generative adversarial nets,” Advances in Neural '
+        'Information Processing Systems (NeurIPS), vol. 27, Dec. 2014, pp. 2672–2680.',
+    ], CitationStyle.IEEE, fmt)
+    assert len(parsed.reference_entries) == 1
+    assert parsed.reference_entries[0].parsed_reference.source_type.value != "JOURNAL_ARTICLE"
+    assert not [item for item in result.findings if item.rule_id == "IEEE-REF-04"]
+
+
+@pytest.mark.parametrize("fmt", ("docx", "pdf"))
+def test_ieee_uncertain_and_malformed_journal_sources_do_not_claim_field_order(fmt):
+    parsed, result = _check([
+        "Prior work [1], [2] supports this.", "References",
+        '[1] A. Lee, "Research notes," Research Notes, 2022, pp. 12-19.',
+        '[2] B. Tan, "Journal study," Journal of Tests, vol. 8, 2023, pages 20-29.',
+    ], CitationStyle.IEEE, fmt)
+    assert len(parsed.reference_entries) == 2
+    assert not [item for item in result.findings if item.rule_id == "IEEE-REF-04"]
+
+
 def test_unrecognised_text_and_unreliable_region_do_not_create_confirmed_findings():
     parsed, result = _check(["A mathematical interval [1-3] was measured.",
                              "References",

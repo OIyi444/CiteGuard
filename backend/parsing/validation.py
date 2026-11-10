@@ -29,6 +29,13 @@ def _dataclass_hints(model_type):
     return get_type_hints(model_type)
 
 
+@cache
+def _field_types(model_type):
+    """同一 Schema Class 的字段类型固定；重复验证时不再反复读取 dataclass metadata。"""
+    hints = _dataclass_hints(model_type)
+    return tuple((field.name, hints[field.name]) for field in fields(model_type))
+
+
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise ContractValidationError(message)
@@ -36,6 +43,16 @@ def _require(condition: bool, message: str) -> None:
 
 def _type_check(value, expected, path: str) -> None:
     """Reject invalid direct Python objects as well as malformed JSON inputs."""
+    # OffsetMap 有大量 int 和 str；先处理常见基本类型，避免逐字符反复解析 typing。
+    if expected is int:
+        _require(type(value) is int, f"{path}: expected int")
+        return
+    if expected is float:
+        _require(type(value) in (float, int), f"{path}: expected number")
+        return
+    if expected is str or expected is bool or expected is bytes:
+        _require(type(value) is expected, f"{path}: expected {expected.__name__}")
+        return
     origin = get_origin(expected)
     args = get_args(expected)
     if origin in (UnionType, Union):
@@ -59,13 +76,8 @@ def _type_check(value, expected, path: str) -> None:
         _require(isinstance(value, expected), f"{path}: invalid {expected.__name__}")
     elif isinstance(expected, type) and is_dataclass(expected):
         _require(isinstance(value, expected), f"{path}: expected {expected.__name__}")
-        hints = _dataclass_hints(expected)
-        for field in fields(expected):
-            _type_check(getattr(value, field.name), hints[field.name], f"{path}.{field.name}")
-    elif expected is int:
-        _require(type(value) is int, f"{path}: expected int")
-    elif expected is float:
-        _require(type(value) in (float, int), f"{path}: expected number")
+        for name, field_type in _field_types(expected):
+            _type_check(getattr(value, name), field_type, f"{path}.{name}")
     else:
         _require(type(value) is expected, f"{path}: expected {expected.__name__}")
 
