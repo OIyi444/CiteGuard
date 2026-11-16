@@ -115,10 +115,34 @@ test("Report switches from Home, shows source-backed findings and safe text", ()
     assert.doesNotMatch(elements["report-detail"].textContent, /\bO[123]\b|Technical evidence|Next step:/);
     assert.ok(!created.includes("img"));
     elements["report-findings"].children[1].children[0].click();
-    assert.match(elements["report-detail"].textContent, /Review this possible match/);
+    assert.match(elements["report-detail"].textContent,
+        /A possible matching reference was found, but the match is not confirmed\. Please review the suggested reference\./);
     elements["report-back"].click();
     assert.equal(elements["home-main"].hidden, false);
     assert.equal(elements["report-view"].hidden, true);
+});
+
+test("Possible-match explanation requires one suggested reference", () => {
+    const {elements, context} = loadHomeScript();
+    const uncertain = report.findings[1];
+    context.sampleReport = report;
+    context.sampleFinding = uncertain;
+    vm.runInContext("renderFindingDetail(sampleFinding, sampleReport)", context);
+    assert.match(elements["report-detail"].textContent, /A possible matching reference was found/);
+
+    context.sampleFinding = {...uncertain, reference_ids: []};
+    vm.runInContext("renderFindingDetail(sampleFinding, sampleReport)", context);
+    assert.match(elements["report-detail"].textContent, /Review this possible match/);
+
+    context.sampleFinding = {...uncertain, reference_ids: ["ref000001", "ref000002"]};
+    vm.runInContext("renderFindingDetail(sampleFinding, sampleReport)", context);
+    assert.match(elements["report-detail"].textContent, /Review this possible match/);
+
+    context.sampleReport = {...report, matching: [{citation_id: "cit000003",
+        reason: "accent_folded_authors_and_date"}]};
+    context.sampleFinding = uncertain;
+    vm.runInContext("renderFindingDetail(sampleFinding, sampleReport)", context);
+    assert.match(elements["report-detail"].textContent, /Review this possible match/);
 });
 
 test("DOCX paragraph display starts at one while PDF page stays unchanged", () => {

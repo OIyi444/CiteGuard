@@ -84,7 +84,12 @@ function renderFindingDetail(finding, report) {
     location.className = "report-detail-location";
     location.textContent = `Source: ${sourceLocations(finding.source_locations)} · ${findingState(finding.state)}`;
     const explanation = document.createElement("p");
-    explanation.textContent = finding.explanation;
+    // Claim a suggested reference only when this possible match has exactly one candidate. / 仅有一个候选文献时，才说找到了建议匹配的条目。
+    const onePossibleReference = finding.issue_type === "CITATION_REFERENCE_UNCERTAIN" &&
+        tagText === "Possible match" && finding.reference_ids.length === 1;
+    explanation.textContent = onePossibleReference ?
+        "A possible matching reference was found, but the match is not confirmed. Please review the suggested reference." :
+        finding.explanation;
     body.append(category, title, tag, location);
 
     function evidenceSection(label, value, where = "") {
