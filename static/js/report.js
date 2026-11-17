@@ -29,13 +29,115 @@ function sourceLocations(sources) {
 }
 
 function findingLabel(finding) {
+    if (finding.objective === "O3" && textualRuleNames[finding.rule_id]) {
+        return textualRuleNames[finding.rule_id];
+    }
     const labels = {
         CROSSREF_POSSIBLE_MISMATCH: "Possible Crossref difference",
         CITATION_REFERENCE_UNCERTAIN: "Possible citation–reference match",
     };
-    return finding.displayTitle || labels[finding.issue_type] || finding.issue_type.split("_").map(word =>
+    const displayTitle = finding.objective === "O3" && finding.displayTitle === finding.rule_id ?
+        "" : finding.displayTitle;
+    return displayTitle || labels[finding.issue_type] || finding.issue_type.split("_").map(word =>
         word === "IEEE" || word === "APA" ? word :
             word.charAt(0) + word.slice(1).toLowerCase()).join(" ");
+}
+
+const textualRuleNames = {
+    "APA-CIT-01": "Two-author APA parenthetical citation",
+    "APA-CIT-02": "Two-author APA narrative citation",
+    "IEEE-CIT-01": "IEEE citation number range",
+    "IEEE-CIT-03": "Multiple IEEE reference numbers",
+    "APA-REF-01": "Period after an APA journal date",
+    "IEEE-REF-01": "Period at the end of an IEEE journal reference",
+    "IEEE-REF-04": "IEEE journal page and year order",
+};
+
+const crossrefFieldNames = {
+    source_type: "publication type",
+    authors: "first author's surname",
+    title: "article title",
+    publication_year: "publication year",
+    doi: "DOI",
+    journal_title: "journal title",
+    volume: "volume",
+    issue: "issue number",
+    page_range: "page range",
+    article_number: "article number",
+};
+
+function textualRuleExplanation(finding, citation, excerpt) {
+    const uncertain = finding.state !== "CONFIRMED";
+    const rule = finding.rule_id;
+    if (rule === "APA-CIT-01" || rule === "APA-CIT-02") {
+        const parenthetical = rule === "APA-CIT-01";
+        const form = parenthetical ? "inside parentheses" : "in a narrative citation";
+        const found = parenthetical ? "and" : "&";
+        const expected = parenthetical ? "&" : "and";
+        const opening = uncertain ?
+            `This citation uses “${found}” ${form} and may name two authors. ` +
+                "An organisation's name may also contain this connector. Check whether this names two authors; " :
+            `This citation uses “${found}” between two authors ${form}. Check the author names and year; `;
+        const guidance = parenthetical ?
+            `if this names two authors, APA 7th Edition uses “${expected}” inside parentheses.` :
+            `if this names two authors, APA 7th Edition uses “${expected}” in narrative citations.`;
+        let example = "";
+        if (!uncertain && citation && excerpt && !excerpt.includes(";") && !excerpt.endsWith("…")) {
+            if (parenthetical && excerpt.trim() === `(${citation.text})`) {
+                example = excerpt.replace(/\band\b(?=[^,]*,)/i, "&");
+            } else if (!parenthetical && excerpt.trim() === citation.text) {
+                example = excerpt.replace(/&(?=[^(]*\()/, "and");
+            }
+        }
+        return {text: opening + guidance, example};
+    }
+    const rules = {
+        "IEEE-CIT-01": ["A range of IEEE reference numbers was detected.",
+            "Check every number in the range and cite each source in its own brackets.", "[1], [2], [3]"],
+        "IEEE-CIT-03": ["Several IEEE reference numbers were placed inside one pair of brackets.",
+            "Check the reference numbers and use separate brackets for each source.", "[1], [2]"],
+        "APA-REF-01": ["The journal reference appears to have no period between its date and article title.",
+            "Check the date and add a period after the closing parenthesis if the fields were extracted correctly.",
+            "(2022). Article title."],
+        "IEEE-REF-01": ["The journal reference appears to end without a period.",
+            "Check the end of the reference and add a period where the IEEE textual rule applies.",
+            "..., pp. 10–20, 2022."],
+        "IEEE-REF-04": ["The journal publication year appears before the page range.",
+            "Check the journal details and place the page range before the year if the reference fields are correct.",
+            "..., pp. 10–20, 2022."],
+    };
+    const detail = rules[rule];
+    if (!detail) return {text: finding.explanation, example: ""};
+    let example = uncertain ? "" : detail[2];
+    let exampleLabel = "Format example (illustrative)";
+    if (!uncertain && (rule === "IEEE-CIT-01" || rule === "IEEE-CIT-03")) {
+        exampleLabel = "Format example (numbers illustrative)";
+        if (rule === "IEEE-CIT-01") {
+            const range = /^\[\s*(\d+)\s*\]\s*[-–—]\s*\[\s*(\d+)\s*\]$/.exec(excerpt);
+            if (range) {
+                const start = Number(range[1]);
+                const end = Number(range[2]);
+                if (Number.isSafeInteger(start) && Number.isSafeInteger(end) &&
+                        end >= start && end - start <= 5) {
+                    example = Array.from({length: end - start + 1}, (_, index) =>
+                        `[${start + index}]`).join(", ");
+                    exampleLabel = "Suggested citation format";
+                }
+            }
+        } else {
+            const group = /^\[\s*(\d+(?:\s*,\s*\d+)+)\s*\]$/.exec(excerpt);
+            const numbers = group?.[1].split(",").map(value => value.trim());
+            if (numbers && numbers.length <= 6) {
+                example = numbers.map(value => `[${value}]`).join(", ");
+                exampleLabel = "Suggested citation format";
+            }
+        }
+    }
+    return {text: uncertain ?
+        `${rule.includes("-REF-") ? "The reference entry boundary may be uncertain." :
+            "The citation needs manual review."} ${detail[0]} ${detail[1]}` :
+        `${detail[0]} ${detail[1]}`,
+    example, exampleLabel};
 }
 
 function findingState(state) {
@@ -153,17 +255,32 @@ function renderFindingDetail(finding, report) {
             reference ? sourceLocations(reference.source_locations) : "");
         const checked = (report.verification || []).find(item =>
             item.reference_id === finding.reference_ids[0]);
-        for (const field of checked?.comparisons || []) {
-            if (field.status === "DIFFERENT" && field.crossref_value != null) {
-                evidenceSection(`Crossref ${field.field.replaceAll("_", " ")}`,
+        const differences = (!checked?.status || checked.status === "POSSIBLE_MISMATCH") ?
+            (checked.comparisons || []).filter(field => field.status === "DIFFERENT" &&
+                field.local_value != null && field.crossref_value != null) : [];
+        for (const field of differences) {
+            evidenceSection(`Crossref ${crossrefFieldNames[field.field] || field.field.replaceAll("_", " ")}`,
                     `Document: ${field.local_value}\nCrossref: ${field.crossref_value}`);
-            }
+        }
+        if (differences.length) {
+            const fields = differences.map(field =>
+                crossrefFieldNames[field.field] || field.field.replaceAll("_", " ")).join(", ");
+            explanation.textContent = `Your reference and Crossref differ in the ${fields}. ` +
+                "Compare the values below with the publisher's article page before changing your reference.";
+        } else {
+            explanation.textContent = "This saved finding has no supported Crossref field difference to display. " +
+                "Check the original reference and the publisher's article page before making changes.";
         }
     } else if (finding.objective === "O3") {
-        evidenceSection(citation ? "Original in-text citation" :
+        const group = citation && finding.excerpt && !finding.excerpt.endsWith("…") &&
+            /[([].*[)\]]/.test(finding.excerpt) ? finding.excerpt : "";
+        evidenceSection(citation ? group ? /;/.test(group) || citations.length > 1 ?
+            "Original citation group" : "Original in-text citation" : "Citation excerpt" :
             reference ? "Original reference-list entry" : "Original text",
-            citation?.text || reference?.text || finding.excerpt);
-        if (finding.rule_id) evidenceSection("Applicable textual rule", finding.rule_id);
+            citation ? group || citation.text : reference?.text || finding.excerpt);
+        const guidance = textualRuleExplanation(finding, citation, group);
+        explanation.textContent = guidance.text;
+        if (guidance.example) evidenceSection(guidance.exampleLabel || "Correct example", guidance.example);
     } else {
         evidenceSection(reference || finding.reference_ids.length ? "Reference-list text" :
             citation ? "In-text citation" :
@@ -172,7 +289,7 @@ function renderFindingDetail(finding, report) {
     const explanationCard = document.createElement("div");
     explanationCard.className = "report-explanation";
     const explanationLabel = document.createElement("h3");
-    explanationLabel.textContent = "Short explanation";
+    explanationLabel.textContent = "Why was this flagged?";
     explanationCard.append(explanationLabel, explanation);
     body.append(explanationCard);
     reportDetail.append(panelHeading, body);

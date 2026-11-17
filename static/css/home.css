@@ -449,6 +449,7 @@ button, select {
 .delete-actions button { min-width: 82px; padding: 9px 13px; border-radius: 6px; cursor: pointer; }
 .delete-cancel { border: 1px solid #b7c7dd; background: #fff; color: #172947; }
 .delete-confirm { border: 1px solid #af313b; background: #af313b; color: #fff; }
+.style-switch-dialog .delete-actions { flex-wrap: wrap; }
 
 .report-view {
     width: min(1350px, calc(100% - 48px));

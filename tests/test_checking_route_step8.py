@@ -140,16 +140,18 @@ def test_check_route_runs_one_structured_pass_and_returns_report_for_storage(cli
     crossref.assert_called_once()
 
 
-@pytest.mark.parametrize("name,selected", [("example 01.docx", "apa7"),
-                                         ("example 02.docx", "ieee")])
-def test_clear_style_mismatch_stays_on_upload_without_crossref_or_save(client, name, selected):
+@pytest.mark.parametrize("name,selected,detected", [("example 01.docx", "apa7", "ieee"),
+                                                  ("example 02.docx", "ieee", "apa7")])
+def test_clear_style_mismatch_stays_on_upload_without_crossref_or_save(client, name, selected, detected):
     _sign_in(client)
     manual = Path(__file__).resolve().parents[1] / "tools" / "manual_test" / name
     with patch("app.save_report") as save, patch(
             "backend.checking_pipeline.verify_references") as crossref:
         response = _post(client, manual.read_bytes(), name, selected)
     assert response.status_code == 422
-    assert set(response.get_json()) == {"message"}
+    assert set(response.get_json()) == {"message", "error_code", "detected_style"}
+    assert response.get_json()["error_code"] == "CITATION_STYLE_MISMATCH"
+    assert response.get_json()["detected_style"] == detected
     assert "Citation Style Mismatch" in response.get_json()["message"]
     assert "appears to use" in response.get_json()["message"]
     assert "was selected." in response.get_json()["message"]

@@ -333,7 +333,8 @@ def check_uploaded_document():
         response.headers["Cache-Control"] = "no-store"
         return response
     except CitationStyleMismatch as error:
-        return jsonify(message=str(error)), 422
+        return jsonify(message=str(error), error_code="CITATION_STYLE_MISMATCH",
+                       detected_style=error.detected.value.lower()), 422
     except _UploadRejected as error:
         return jsonify(message=error.message), error.status
     except RequestEntityTooLarge:

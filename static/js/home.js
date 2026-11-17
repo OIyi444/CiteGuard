@@ -9,11 +9,23 @@ const feedback = document.getElementById("upload-feedback");
 const checkButton = document.getElementById("check-button");
 const uploadCsrf = document.getElementById("upload-csrf");
 const processingDialog = document.getElementById("processing-dialog");
+const styleSwitchDialog = document.getElementById("style-switch-dialog");
+const styleSwitchMessage = document.getElementById("style-switch-message");
+const styleSwitchConfirm = document.getElementById("style-switch-confirm");
+const styleSwitchCancel = document.getElementById("style-switch-cancel");
+const styleNames = {apa7: "APA 7th Edition", ieee: "IEEE"};
 const maxFileSize = 10 * 1024 * 1024;
 let selectedFile = null;
 let processing = false;
+let pendingStyle = null;
+let switchRetryUsed = false;
 
 processingDialog.addEventListener("cancel", event => event.preventDefault());
+styleSwitchDialog.addEventListener("cancel", () => { pendingStyle = null; });
+styleSwitchCancel.addEventListener("click", () => {
+    pendingStyle = null;
+    styleSwitchDialog.close();
+});
 window.addEventListener("beforeunload", event => {
     if (processing) {
         event.preventDefault();
@@ -61,6 +73,8 @@ function showUploadMessage(message = "") {
 }
 
 function chooseFile(file) {
+    pendingStyle = null;
+    switchRetryUsed = false;
     reportPanel.hidden = true;
     reportView.hidden = true;
     homeMain.hidden = false;
@@ -84,6 +98,7 @@ fileInput.addEventListener("change", () => {
 });
 
 styleSelect.addEventListener("change", () => {
+    switchRetryUsed = false;
     reportPanel.hidden = true;
     reportView.hidden = true;
     showUploadMessage();
@@ -107,8 +122,8 @@ dropzone.addEventListener("drop", (event) => {
     }
 });
 
-checkButton.addEventListener("click", async () => {
-    if (processing) return;
+async function checkSelectedFile() {
+    if (processing || styleSwitchDialog.open) return;
     const error = fileError(selectedFile);
     if (!selectedFile && !styleSelect.value) {
         showUploadMessage("Select a file and citation style.");
@@ -156,7 +171,19 @@ checkButton.addEventListener("click", async () => {
                 reportView.hidden = true;
             }
             const message = result.message || "The document could not be processed.";
-            if (response.status === 422 && message.startsWith("Citation Style Mismatch:")) {
+            if (response.status === 422 && result.error_code === "CITATION_STYLE_MISMATCH" &&
+                    !switchRetryUsed && styleNames[result.detected_style] &&
+                    result.detected_style !== styleSelect.value) {
+                pendingStyle = result.detected_style;
+                styleSwitchMessage.textContent = `Your document appears to use ${styleNames[pendingStyle]}, ` +
+                    `but you selected ${styleNames[styleSelect.value]}. ` +
+                    `Would you like to check this document using ${styleNames[pendingStyle]} instead?`;
+                styleSwitchConfirm.textContent = `Switch to ${styleNames[pendingStyle]} and Check`;
+                showUploadMessage(message);
+                showFeedback("");
+                endProcessing();
+                styleSwitchDialog.showModal();
+            } else if (response.status === 422 && message.startsWith("Citation Style Mismatch:")) {
                 showUploadMessage(message);
                 showFeedback("");
             } else {
@@ -170,4 +197,16 @@ checkButton.addEventListener("click", async () => {
             endProcessing();
         }
     }
+}
+
+checkButton.addEventListener("click", checkSelectedFile);
+styleSwitchConfirm.addEventListener("click", async () => {
+    const style = pendingStyle;
+    pendingStyle = null;
+    styleSwitchDialog.close();
+    if (!style || switchRetryUsed) return;
+    switchRetryUsed = true;
+    styleSelect.value = style;
+    showUploadMessage();
+    await checkSelectedFile();
 });

@@ -97,6 +97,16 @@
         <p id="processing-description">CiteGuard is reviewing the citations and references. Please wait.</p>
     </dialog>
 
+    <dialog class="delete-dialog style-switch-dialog" id="style-switch-dialog"
+            aria-labelledby="style-switch-title" aria-describedby="style-switch-message">
+        <h2 id="style-switch-title">Possible citation style mismatch</h2>
+        <p id="style-switch-message"></p>
+        <div class="delete-actions">
+            <button class="delete-cancel" id="style-switch-cancel" type="button">Cancel</button>
+            <button class="check-button" id="style-switch-confirm" type="button">Switch and Check</button>
+        </div>
+    </dialog>
+
     {% set delete_source = 'home' %}
     {% include '_delete_history_dialog.html' %}
     {% include '_logout_dialog.html' %}
